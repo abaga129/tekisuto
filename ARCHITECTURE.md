@@ -81,6 +81,22 @@ the database.
   with Android Studio works.
 - `./gradlew testDebugUnitTest` runs the JVM tests: Yomitan parsing, OCR layout, word
   segmentation and pitch accent.
+- `scripts/emulator-tests.sh` runs the instrumented tests in `app/src/androidTest` on a
+  dedicated headless emulator: it creates the AVD if needed, boots it, builds and installs both
+  APKs, runs `connectedDebugAndroidTest`, saves logcat to `app/build/outputs/` and shuts the
+  emulator down. The tests are end to end against the real app:
+  - Espresso drives the screens: main, dictionary manager and browser, lookup, profiles,
+    settings, whitelist, AnkiDroid settings and `.apkg` import, crop and camera.
+  - UiAutomator drives the accessibility service: the floating button and its menu, and
+    Translate Screen over a sample page. The overlay's text blocks are accessibility nodes,
+    which is how the tests read the translations.
+  - OCR (ML Kit and Tesseract) and ML Kit translation run for real. The first run downloads
+    the Japanese translation model and Tesseract's English data, so it needs network access.
+  - Fixtures (a Yomitan dictionary, an Anki package, images of text) are generated at run time
+    in `support/Fixtures.kt`. Each test starts from a wiped database through `TestApp.reset()`.
+  - `app/src/debug` holds test-only code that release builds leave out: `TestHooks`, a Hilt
+    entry point to the app's singletons, and `SampleTextActivity`, the page the overlay
+    tests translate.
 - The database schema is exported to `app/schemas/`. Any entity change needs a new `Migration`
   in `data/db/Migrations.kt` and a version bump. Only versions 1 and 2 fall back to a
   destructive migration.

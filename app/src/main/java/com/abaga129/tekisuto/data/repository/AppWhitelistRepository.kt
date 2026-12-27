@@ -2,7 +2,6 @@ package com.abaga129.tekisuto.data.repository
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import com.abaga129.tekisuto.data.prefs.AppSettings
 import com.google.gson.Gson
@@ -48,7 +47,8 @@ class AppWhitelistRepository @Inject constructor(
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         pm.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
             .map { it.activityInfo.applicationInfo }
-            .filter { it.packageName != context.packageName && it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
+            // Preinstalled apps (browsers, readers) count too: anything with a launcher icon.
+            .filter { it.packageName != context.packageName }
             .distinctBy { it.packageName }
             .map { App(it.packageName, pm.getApplicationLabel(it).toString()) }
             .sortedBy { it.appName.lowercase() }

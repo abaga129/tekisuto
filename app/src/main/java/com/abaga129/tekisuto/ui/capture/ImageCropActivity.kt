@@ -17,13 +17,15 @@ import java.io.File
 class ImageCropActivity : BaseActivity() {
 
     private val crop = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val output = result.data?.let(UCrop::getOutput)
-        when {
-            result.resultCode == RESULT_OK && output?.path != null ->
-                startActivity(LookupActivity.intent(this, File(output.path!!)))
-            result.resultCode == UCrop.RESULT_ERROR ->
-                Toast.makeText(this, R.string.crop_failed, Toast.LENGTH_SHORT).show()
+        val output = result.data?.let(UCrop::getOutput)?.path
+        if (result.resultCode == RESULT_OK && output != null) {
+            // The lookup joins this task, so only this screen may close, not the task.
+            startActivity(LookupActivity.intent(this, File(output)))
+            finish()
+            return@registerForActivityResult
         }
+        if (result.resultCode == UCrop.RESULT_ERROR) Toast.makeText(this, R.string.crop_failed, Toast.LENGTH_SHORT).show()
+        // Cancelled: close the task the floating button opened for the crop.
         finishAndRemoveTask()
     }
 

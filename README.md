@@ -79,9 +79,22 @@ git clone https://github.com/abaga129/Tekisuto.git
 # Run unit tests
 ./gradlew testDebugUnitTest
 
+# Build, boot a headless test emulator and run every on-device test
+scripts/emulator-tests.sh
+
 # Install on connected device
 ./gradlew installDebug
 ```
+
+`scripts/emulator-tests.sh` needs an x86_64 Google APIs system image (API 33 or newer) from
+Android Studio's SDK Manager. It creates its own AVD under `~/.cache/tekisuto-test-avd`, so your
+virtual devices are left alone. Use `--class <test class>` to run one class, `--keep-emulator`
+to reuse the emulator between runs and `--window` to watch. The HTML report is written to
+`app/build/reports/androidTests/connected/debug/index.html`.
+
+GitHub Actions (`.github/workflows/build.yml`) builds the app and runs the unit tests on every
+push to `main` and every pull request. The debug APK is attached to each run as an artifact,
+named `tekisuto-<version>-debug-<commit>`.
 
 ## License
 

@@ -6,6 +6,10 @@
         <item name="colorSecondary">@color/accent</item>
         <item name="colorSurface">@color/white</item>
         <item name="colorOnSecondary">@color/white</item>
+        <!-- Material 3 roles the layouts use; MaterialComponents themes don't define them. -->
+        <item name="colorOnSurfaceVariant">@color/reading_text_color</item>
+        <item name="colorSecondaryContainer">@color/headerBackground</item>
+        <item name="colorOnSecondaryContainer">@color/reading_text_color</item>
     </style>
 
     <style name="Theme.Tekisuto.NoActionBar">

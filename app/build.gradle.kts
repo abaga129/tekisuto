@@ -68,6 +68,8 @@ android {
     testOptions {
         // Lets plain JVM tests call android.util.Log without Robolectric.
         unitTests.isReturnDefaultValues = true
+        // Instrumented tests: no animations, so Espresso and UiAutomator don't race transitions.
+        animationsDisabled = true
     }
 
     lint {
@@ -138,4 +140,14 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.json)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.androidx.test.espresso.intents)
+    androidTestImplementation(libs.androidx.test.espresso.contrib)
+    androidTestImplementation(libs.androidx.test.uiautomator)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }

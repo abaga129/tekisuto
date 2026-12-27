@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.ScaleGestureDetector
+import android.view.Surface
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
@@ -72,7 +73,7 @@ class CameraCaptureActivity : BaseActivity() {
         providerFuture.addListener({
             val provider = providerFuture.get()
             val preview = Preview.Builder().build().also { it.surfaceProvider = binding.viewFinder.surfaceProvider }
-            val capture = ImageCapture.Builder().setTargetRotation(binding.viewFinder.display.rotation).build()
+            val capture = ImageCapture.Builder().setTargetRotation(rotation()).build()
             provider.unbindAll()
             camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture).also { cam ->
                 cam.cameraInfo.zoomState.observe(this) { state ->
@@ -82,6 +83,9 @@ class CameraCaptureActivity : BaseActivity() {
             imageCapture = capture
         }, ContextCompat.getMainExecutor(this))
     }
+
+    /** The view isn't attached yet when the camera opens straight from the floating button. */
+    private fun rotation(): Int = (binding.viewFinder.display ?: display)?.rotation ?: Surface.ROTATION_0
 
     private fun takePhoto() {
         val capture = imageCapture ?: return

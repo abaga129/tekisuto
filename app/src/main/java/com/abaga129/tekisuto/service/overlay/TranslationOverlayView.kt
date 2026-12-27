@@ -6,7 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Bundle
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -15,12 +17,18 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import com.abaga129.tekisuto.ocr.Box
 import com.abaga129.tekisuto.translation.ScreenTranslation
 
 /**
  * Draws a frozen screenshot with each recognized block covered by its translation, matched
  * to the background colour underneath, the way Google Lens does. Tapping a block reports it.
+ *
+ * Each block is also an accessibility node carrying the text it shows, so screen readers
+ * (and UI tests) can read and tap the translations.
  */
 class TranslationOverlayView(context: Context) : View(context) {
 
@@ -31,6 +39,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         set(value) {
             field = value
             invalidate()
+            accessibility.invalidateRoot()
         }
 
     var selectedIndex: Int = -1
@@ -60,6 +69,8 @@ class TranslationOverlayView(context: Context) : View(context) {
     private val padding = 2 * density
     private val corner = 4 * density
 
+    private val accessibility = BlockAccessibility().also { ViewCompat.setAccessibilityDelegate(this, it) }
+
     private val gestures = GestureDetector(
         context,
         object : GestureDetector.SimpleOnGestureListener() {
@@ -77,6 +88,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         styles.clear()
         layouts.clear()
         invalidate()
+        accessibility.invalidateRoot()
     }
 
     fun setTranslation(value: ScreenTranslation) {
@@ -87,10 +99,14 @@ class TranslationOverlayView(context: Context) : View(context) {
             if (previous?.blocks?.getOrNull(i)?.translation != block.translation) layouts.remove(i)
         }
         invalidate()
+        accessibility.invalidateRoot()
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean = gestures.onTouchEvent(event)
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+        accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
@@ -171,6 +187,41 @@ class TranslationOverlayView(context: Context) : View(context) {
         val dx = screenOffset[0].toFloat()
         val dy = screenOffset[1].toFloat()
         return RectF(box.left - dx, box.top - dy, box.right - dx, box.bottom - dy)
+    }
+
+    /** Exposes each block as a virtual view whose text is what the block currently shows. */
+    private inner class BlockAccessibility : ExploreByTouchHelper(this) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int = blockAt(x, y).takeIf { it >= 0 } ?: INVALID_ID
+
+        override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
+            translation?.blocks?.indices?.let(virtualViewIds::addAll)
+        }
+
+        // ExploreByTouchHelper still requires bounds in parent coordinates.
+        @Suppress("DEPRECATION")
+        override fun onPopulateNodeForVirtualView(virtualViewId: Int, node: AccessibilityNodeInfoCompat) {
+            val block = translation?.blocks?.getOrNull(virtualViewId)
+            if (block == null) {
+                // The framework requires bounds and some text even for a stale id.
+                node.text = ""
+                node.setBoundsInParent(Rect())
+                return
+            }
+            val translated = block.translation
+            node.text = if (showOriginal || translated == null) block.block.text else translated
+            node.className = TranslationOverlayView::class.java.name
+            node.isClickable = true
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+            val bounds = Rect()
+            toView(block.block.bounds).roundOut(bounds)
+            node.setBoundsInParent(bounds)
+        }
+
+        override fun onPerformActionForVirtualView(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
+            onBlockTapped?.invoke(virtualViewId)
+            return true
+        }
     }
 
     private fun sp(value: Float) =
