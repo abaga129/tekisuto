@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
-# Builds Tekisuto, boots a dedicated headless emulator and runs every instrumented test on it.
+# Builds Tekisuto and runs every instrumented test, on a dedicated headless emulator or on a
+# connected phone.
 #
-#   scripts/emulator-tests.sh                  # everything
+#   scripts/emulator-tests.sh                  # everything, on the test emulator
 #   scripts/emulator-tests.sh --class com.abaga129.tekisuto.LookupTest
 #   scripts/emulator-tests.sh --keep-emulator  # leave the emulator running afterwards
 #   scripts/emulator-tests.sh --window         # show the emulator window while tests run
+#   scripts/emulator-tests.sh --device 192.168.1.50:41234   # a phone (USB or wireless adb)
 #
 # The emulator uses its own AVD ("TekisutoTest", 1080x2400) under ~/.cache/tekisuto-test-avd,
 # so it never touches your own virtual devices. Results land in
 # app/build/reports/androidTests/connected/debug/index.html.
+#
+# On a phone, the tests use the debug build (com.abaga129.tekisuto.debug), which has its own
+# data; the regular app is not touched. Device settings the run changes (animation speed,
+# screen timeout) are put back afterwards, and only Tekisuto's own accessibility service is
+# switched on and off. If the debug build is already installed, its data would be wiped, so
+# the script stops unless --reset-debug-app is given.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,6 +26,8 @@ AVD_NAME="TekisutoTest"
 AVD_HOME="${TEKISUTO_AVD_HOME:-$HOME/.cache/tekisuto-test-avd}"
 PORT="${TEKISUTO_EMULATOR_PORT:-5580}"
 SERIAL="emulator-$PORT"
+APP_ID="com.abaga129.tekisuto.debug"
+OUR_SERVICE="$APP_ID/com.abaga129.tekisuto.service.AccessibilityOcrService"
 # SwiftShader (software GL) crashes recent emulators on some Linux hosts; the host GPU works headless.
 GPU="${TEKISUTO_EMULATOR_GPU:-host}"
 WIDTH=1080
@@ -26,17 +36,23 @@ HEIGHT=2400
 KEEP_EMULATOR=false
 SHOW_WINDOW=false
 TEST_CLASS=""
+DEVICE=""
+RESET_DEBUG_APP=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --keep-emulator) KEEP_EMULATOR=true ;;
         --window) SHOW_WINDOW=true ;;
         --class) TEST_CLASS="$2"; shift ;;
-        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --device) DEVICE="$2"; shift ;;
+        --reset-debug-app) RESET_DEBUG_APP=true ;;
+        -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
     shift
 done
+
+[[ -n "$DEVICE" ]] && SERIAL="$DEVICE"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -53,7 +69,7 @@ export ANDROID_SDK_ROOT="$SDK" ANDROID_HOME="$SDK" ANDROID_AVD_HOME="$AVD_HOME"
 ADB="$SDK/platform-tools/adb"
 EMULATOR="$SDK/emulator/emulator"
 [[ -x "$ADB" ]] || die "adb not found in $SDK/platform-tools"
-[[ -x "$EMULATOR" ]] || die "emulator not found in $SDK/emulator"
+[[ -n "$DEVICE" || -x "$EMULATOR" ]] || die "emulator not found in $SDK/emulator"
 
 if [[ -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME:-}/bin/java" ]]; then
     for candidate in \
@@ -131,7 +147,51 @@ EOF
 
 EMULATOR_PID=""
 
+# Settings changed on the device, as "namespace key original-value" lines, restored on exit.
+SAVED_SETTINGS=()
+
+setting() { adb shell settings get "$1" "$2" 2>/dev/null | tr -d '\r'; }
+
+# Records a setting's current value so cleanup can put it back, then sets it (if a value is given).
+save_setting() {
+    local namespace=$1 key=$2 original
+    original="$(setting "$namespace" "$key")"
+    SAVED_SETTINGS+=("$namespace $key ${original:-null}")
+    if [[ $# -ge 3 ]]; then adb shell settings put "$namespace" "$key" "$3"; fi
+}
+
+restore_settings() {
+    local entry namespace key original
+    for entry in "${SAVED_SETTINGS[@]}"; do
+        read -r namespace key original <<<"$entry"
+        if [[ "$original" == null ]]; then
+            adb shell settings delete "$namespace" "$key" >/dev/null 2>&1 || true
+        else
+            adb shell settings put "$namespace" "$key" "$original" >/dev/null 2>&1 || true
+        fi
+    done
+    SAVED_SETTINGS=()
+}
+
+# Takes Tekisuto's service out of the enabled list (after an interrupted run), keeping the rest.
+remove_our_service() {
+    local services remaining
+    services="$(setting secure enabled_accessibility_services)"
+    [[ ":$services:" == *":$OUR_SERVICE:"* ]] || return 0
+    remaining="$(tr ':' '\n' <<<"$services" | grep -vxF "$OUR_SERVICE" | paste -sd: - || true)"
+    if [[ -z "$remaining" ]]; then
+        adb shell settings delete secure enabled_accessibility_services >/dev/null
+    else
+        adb shell settings put secure enabled_accessibility_services "$remaining"
+    fi
+}
+
 cleanup() {
+    if [[ ${#SAVED_SETTINGS[@]} -gt 0 ]]; then
+        log "Restoring device settings"
+        remove_our_service || true
+        restore_settings
+    fi
     if [[ -n "$EMULATOR_PID" && "$KEEP_EMULATOR" == false ]]; then
         log "Shutting down the emulator"
         adb emu kill >/dev/null 2>&1 || true
@@ -209,42 +269,79 @@ start_emulator() {
     die "Timed out waiting for the emulator to boot"
 }
 
-prepare_device() {
-    log "Preparing the device (no animations, screen on and unlocked)"
-    adb shell settings put global window_animation_scale 0
-    adb shell settings put global transition_animation_scale 0
-    adb shell settings put global animator_duration_scale 0
-    adb shell settings put system screen_off_timeout 1800000
-    adb shell svc power stayon true
+use_connected_device() {
+    local state
+    state="$("$ADB" -s "$SERIAL" get-state 2>/dev/null || true)"
+    if [[ "$state" != device && "$SERIAL" == *:* ]]; then
+        log "Connecting to $SERIAL"
+        "$ADB" connect "$SERIAL" >/dev/null || true
+        state="$("$ADB" -s "$SERIAL" get-state 2>/dev/null || true)"
+    fi
+    [[ "$state" == device ]] || die "$SERIAL isn't connected (state: ${state:-missing}). Pair it with 'adb pair' first."
+    log "Using $(adb shell getprop ro.product.manufacturer | tr -d '\r') $(adb shell getprop ro.product.model | tr -d '\r') (Android $(adb shell getprop ro.build.version.release | tr -d '\r'))"
+
+    if adb shell pm path "$APP_ID" >/dev/null 2>&1 && [[ "$RESET_DEBUG_APP" == false ]]; then
+        die "The debug build ($APP_ID) is installed on this device. The tests wipe its data and uninstall it afterwards. Rerun with --reset-debug-app if that's fine. (The regular app is never touched.)"
+    fi
+}
+
+# Waits until the screen is on and unlocked; a secure lock screen needs the owner.
+ensure_unlocked() {
+    local focus
     adb shell input keyevent KEYCODE_WAKEUP
-    adb shell wm dismiss-keyguard
-    # Leave no accessibility service running from an earlier, interrupted run.
-    adb shell settings delete secure enabled_accessibility_services >/dev/null || true
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    for i in $(seq 1 60); do
+        focus="$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' || true)"
+        if ! grep -qiE 'NotificationShade|Keyguard|Bouncer' <<<"$focus"; then return 0; fi
+        [[ $i -eq 1 ]] && log "Please unlock the device to continue"
+        sleep 2
+    done
+    die "The device stayed locked"
+}
+
+prepare_device() {
+    log "Preparing the device (no animations, screen stays on); these settings are restored afterwards"
+    save_setting global window_animation_scale 0
+    save_setting global transition_animation_scale 0
+    save_setting global animator_duration_scale 0
+    save_setting system screen_off_timeout 1800000
+    save_setting global stay_on_while_plugged_in 7
+    # Recorded only: the tests turn accessibility on for Tekisuto's service and back off.
+    save_setting secure accessibility_enabled
+    remove_our_service
+    ensure_unlocked
 }
 
 # --- Run -----------------------------------------------------------------------------------
 
-start_emulator
+if [[ -n "$DEVICE" ]]; then
+    use_connected_device
+else
+    start_emulator
+fi
 prepare_device
 
 gradle_args=(:app:connectedDebugAndroidTest)
 [[ -n "$TEST_CLASS" ]] && gradle_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$TEST_CLASS")
 
 log "Building and running the instrumented tests"
-adb logcat -c || true
+# Remember where the log starts rather than clearing the device's log.
+log_start="$(adb shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')"
 adb shell rm -rf /data/local/tmp/tekisuto-test-failures || true
 rm -rf app/build/outputs/test-failures
 status=0
 ANDROID_SERIAL="$SERIAL" ./gradlew "${gradle_args[@]}" || status=$?
-adb logcat -d > app/build/outputs/emulator-logcat.txt 2>/dev/null || true
+mkdir -p app/build/outputs
+adb logcat -d -T "$log_start" > app/build/outputs/test-logcat.txt 2>/dev/null || true
 if adb shell ls /data/local/tmp/tekisuto-test-failures >/dev/null 2>&1; then
     adb pull /data/local/tmp/tekisuto-test-failures app/build/outputs/test-failures >/dev/null 2>&1 || true
 fi
+adb shell rm -rf /data/local/tmp/tekisuto-test-failures >/dev/null 2>&1 || true
 
 report="app/build/reports/androidTests/connected/debug/index.html"
 if [[ $status -eq 0 ]]; then
     log "All instrumented tests passed. Report: $report"
 else
-    printf '\033[1;31m==>\033[0m Some tests failed. Report: %s\n    Screenshots: app/build/outputs/test-failures/  Logcat: app/build/outputs/emulator-logcat.txt\n' "$report"
+    printf '\033[1;31m==>\033[0m Some tests failed. Report: %s\n    Screenshots: app/build/outputs/test-failures/  Logcat: app/build/outputs/test-logcat.txt\n' "$report"
 fi
 exit $status

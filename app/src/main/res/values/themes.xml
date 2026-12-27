@@ -16,6 +16,11 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
     </style>
+
+    <!-- Main screen toolbar and its overflow menu. -->
+    <style name="Theme.Tekisuto.AppBarOverlay" parent="ThemeOverlay.MaterialComponents.Dark.ActionBar" />
+
+    <style name="Theme.Tekisuto.PopupOverlay" parent="ThemeOverlay.MaterialComponents.Light" />
     
 
 

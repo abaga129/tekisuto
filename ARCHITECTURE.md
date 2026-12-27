@@ -84,7 +84,9 @@ the database.
 - `scripts/emulator-tests.sh` runs the instrumented tests in `app/src/androidTest` on a
   dedicated headless emulator: it creates the AVD if needed, boots it, builds and installs both
   APKs, runs `connectedDebugAndroidTest`, saves logcat to `app/build/outputs/` and shuts the
-  emulator down. The tests are end to end against the real app:
+  emulator down. With `--device` it targets a phone instead; it then records and restores the
+  settings it changes, and `FloatingService` only adds and removes Tekisuto's own entry in the
+  device's accessibility service list. The tests are end to end against the real app:
   - Espresso drives the screens: main, dictionary manager and browser, lookup, profiles,
     settings, whitelist, AnkiDroid settings and `.apkg` import, crop and camera.
   - UiAutomator drives the accessibility service: the floating button and its menu, and

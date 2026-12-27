@@ -4,6 +4,12 @@
 
 Tekisuto ("text" in Japanese) is an OCR-powered dictionary lookup tool for language learners. It lets you easily scan text from any app, look up words in your dictionaries, and export them to AnkiDroid for flashcard study.
 
+## Support Development
+
+Any donation is appreciated.  I'll be sure to put it towards working on Tekisuto!
+
+[![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/abaga129)
+
 ## OCR Backends
 
 Tekisuto recognizes text on-device with either backend:
@@ -89,7 +95,9 @@ scripts/emulator-tests.sh
 `scripts/emulator-tests.sh` needs an x86_64 Google APIs system image (API 33 or newer) from
 Android Studio's SDK Manager. It creates its own AVD under `~/.cache/tekisuto-test-avd`, so your
 virtual devices are left alone. Use `--class <test class>` to run one class, `--keep-emulator`
-to reuse the emulator between runs and `--window` to watch. The HTML report is written to
+to reuse the emulator between runs and `--window` to watch. `--device <serial or ip:port>` runs
+the same tests on a phone over USB or wireless debugging; the run uses the separate debug build
+and puts back every device setting it changes. The HTML report is written to
 `app/build/reports/androidTests/connected/debug/index.html`.
 
 GitHub Actions (`.github/workflows/build.yml`) builds the app and runs the unit tests on every

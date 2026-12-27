@@ -62,7 +62,7 @@
             app:useSimpleSummaryProvider="true" />
 
     </PreferenceCategory>
-    
+
     <PreferenceCategory
         android:title="@string/audio_settings_title"
         app:iconSpaceReserved="false">

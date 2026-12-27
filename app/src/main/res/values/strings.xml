@@ -15,6 +15,12 @@
     <string name="open_ocr_button">Open OCR button</string>
     <string name="show_floating_button">Show Floating Button</string>
 
+    <!-- Navigation Drawer -->
+    <string name="navigation_drawer_open">Open navigation drawer</string>
+    <string name="navigation_drawer_close">Close navigation drawer</string>
+    <string name="menu_hint">Tap the menu (☰) in the top-left corner to access all app features</string>
+    <string name="enable_service_first">Please enable the accessibility service first</string>
+
     <!-- Accessibility Service -->
     <string name="accessibility_service_description">Shows a floating button that reads, translates and looks up text on your screen. Tekisuto takes a screenshot only when you tap the button.</string>
     <string name="accessibility_service_summary">Use the floating button to scan any text on screen</string>
