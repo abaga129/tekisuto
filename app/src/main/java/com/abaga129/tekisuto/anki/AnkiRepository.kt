@@ -4,12 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import android.util.Log
 import androidx.core.content.FileProvider
 import com.abaga129.tekisuto.data.db.entity.ProfileEntity
 import com.abaga129.tekisuto.data.repository.ExportedWordRepository
 import com.abaga129.tekisuto.data.repository.ProfileRepository
 import com.ichi2.anki.api.AddContentApi
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -90,11 +92,14 @@ class AnkiRepository @Inject constructor(
     val hasPermission: Boolean
         get() = ContextCompat.checkSelfPermission(context, PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun decks(): Map<Long, String> = io { api.deckList.orEmpty() }
+    // AnkiDroid's provider throws (for example "Collection accessed before AnkiDroidApp was
+    // initialized" until AnkiDroid has been opened since boot), so reads fall back to empty.
 
-    suspend fun models(): Map<Long, String> = io { api.modelList.orEmpty() }
+    suspend fun decks(): Map<Long, String> = read(emptyMap()) { api.deckList.orEmpty() }
 
-    suspend fun fields(modelId: Long): List<String> = io { api.getFieldList(modelId)?.toList().orEmpty() }
+    suspend fun models(): Map<Long, String> = read(emptyMap()) { api.modelList.orEmpty() }
+
+    suspend fun fields(modelId: Long): List<String> = read(emptyList()) { api.getFieldList(modelId)?.toList().orEmpty() }
 
     suspend fun config(): AnkiConfig = AnkiConfig.of(profiles.requireActive())
 
@@ -123,9 +128,20 @@ class AnkiRepository @Inject constructor(
         val config = config()
         if (!config.isComplete) return ExportResult.NotConfigured
 
-        return io {
+        return try {
+            io { addNote(note, config) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG_LOG, "AnkiDroid export failed", e)
+            ExportResult.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun addNote(note: AnkiNote, config: AnkiConfig): ExportResult {
+        run {
             val fieldNames = api.getFieldList(config.modelId)
-                ?: return@io ExportResult.Failed("The note type has no fields")
+                ?: return ExportResult.Failed("The note type has no fields")
             val values = Array(fieldNames.size) { "" }
             fun put(index: Int, value: String) {
                 if (index in values.indices && value.isNotBlank()) values[index] = value
@@ -146,9 +162,9 @@ class AnkiRepository @Inject constructor(
             }
 
             val noteId = api.addNote(config.modelId, config.deckId, values, setOf(TAG))
-            if (noteId == null || noteId <= 0) return@io ExportResult.Failed("AnkiDroid didn't add the note")
+            if (noteId == null || noteId <= 0) return ExportResult.Failed("AnkiDroid didn't add the note")
             exportedWords.add(note.word, dictionaryId = 0, ankiDeckId = config.deckId, ankiNoteId = noteId)
-            ExportResult.Added
+            return ExportResult.Added
         }
     }
 
@@ -170,7 +186,18 @@ class AnkiRepository @Inject constructor(
 
     private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
+    /** Runs an AnkiDroid query, returning [fallback] if AnkiDroid refuses or isn't ready. */
+    private suspend fun <T> read(fallback: T, block: () -> T): T = io {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w(TAG_LOG, "AnkiDroid query failed", e)
+            fallback
+        }
+    }
+
     companion object {
+        private const val TAG_LOG = "AnkiRepository"
         const val PERMISSION = AddContentApi.READ_WRITE_PERMISSION
         const val ANKI_PACKAGE = "com.ichi2.anki"
         private const val TAG = "tekisuto"
