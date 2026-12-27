@@ -57,9 +57,9 @@ jobs:
           path: app/build/reports/tests/
 
   release:
-    # Publishes every build of main as a GitHub release with a signed APK. Until the signing
-    # secrets exist (see README), the job only leaves a warning.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Publishes every build of main (pushes and "Run workflow") as a GitHub release with a
+    # signed APK. Until the signing secrets exist (see README), the job only leaves a warning.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45

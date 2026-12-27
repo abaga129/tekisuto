@@ -106,7 +106,7 @@ named `tekisuto-<version>-debug-<commit>`.
 
 ### Releases
 
-Every push to `main` is also published on the
+Every push to `main`, and every manual **Run workflow** on `main`, is also published on the
 [Releases page](https://github.com/abaga129/tekisuto/releases) as a signed APK, tagged
 `v<version>-build.<run>` (for example `v1.0.0-alpha-build.12`). Versions with a suffix such as
 `-alpha` are marked as pre-releases. The release notes list the changes since the previous
