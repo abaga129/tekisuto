@@ -1,4 +1,5 @@
-# Builds the app, runs the unit tests and publishes the debug APK as a workflow artifact.
+# Builds the app and runs the unit tests on every push and pull request. Pushes to main
+# also publish a GitHub release with a signed APK (once the signing secrets are set).
 name: Build
 
 on:
@@ -54,3 +55,70 @@ jobs:
         with:
           name: unit-test-reports
           path: app/build/reports/tests/
+
+  release:
+    # Publishes every build of main as a GitHub release with a signed APK. Until the signing
+    # secrets exist (see README), the job only leaves a warning.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      KEYSTORE_BASE64: ${{ secrets.TEKISUTO_KEYSTORE_BASE64 }}
+
+    steps:
+      - name: Check for the signing key
+        id: key
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning title=Release skipped::Add the TEKISUTO_KEYSTORE_BASE64, TEKISUTO_KEYSTORE_PASSWORD, TEKISUTO_KEY_ALIAS and TEKISUTO_KEY_PASSWORD secrets to publish releases (see the README)."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.present == 'true'
+
+      - uses: actions/setup-java@v6
+        if: steps.key.outputs.present == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.key.outputs.present == 'true'
+
+      - name: Build the signed APK
+        if: steps.key.outputs.present == 'true'
+        env:
+          TEKISUTO_KEYSTORE_PASSWORD: ${{ secrets.TEKISUTO_KEYSTORE_PASSWORD }}
+          TEKISUTO_KEY_ALIAS: ${{ secrets.TEKISUTO_KEY_ALIAS }}
+          TEKISUTO_KEY_PASSWORD: ${{ secrets.TEKISUTO_KEY_PASSWORD }}
+        run: |
+          export TEKISUTO_KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$TEKISUTO_KEYSTORE"
+          ./gradlew assembleRelease
+          rm -f "$TEKISUTO_KEYSTORE"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$apksigner" verify app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish the release
+        if: steps.key.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          tag="v${version}-build.${GITHUB_RUN_NUMBER}"
+          apk="tekisuto-${version}-build.${GITHUB_RUN_NUMBER}.apk"
+          mv app/build/outputs/apk/release/app-release.apk "$apk"
+          # Versions like 1.0.0-alpha are marked as pre-releases.
+          prerelease=""
+          case "$version" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$tag" "$apk" \
+            --target "$GITHUB_SHA" \
+            --title "Tekisuto $version (build $GITHUB_RUN_NUMBER)" \
+            --generate-notes \
+            $prerelease

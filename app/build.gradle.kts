@@ -24,8 +24,23 @@ android {
         }
     }
 
+    // Release signing comes from the environment (GitHub secrets in CI), never from the repo.
+    // Without TEKISUTO_KEYSTORE the release build is left unsigned.
+    val keystore = providers.environmentVariable("TEKISUTO_KEYSTORE").orNull
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = providers.environmentVariable("TEKISUTO_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("TEKISUTO_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("TEKISUTO_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

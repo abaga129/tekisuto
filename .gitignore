@@ -17,3 +17,7 @@ app/release/**/*
 dictionaries/
 screenshots/
 *.txt
+
+# Signing keys never belong in the repository.
+*.jks
+*.keystore

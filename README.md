@@ -104,6 +104,44 @@ GitHub Actions (`.github/workflows/build.yml`) builds the app and runs the unit 
 push to `main` and every pull request. The debug APK is attached to each run as an artifact,
 named `tekisuto-<version>-debug-<commit>`.
 
+### Releases
+
+Every push to `main` is also published on the
+[Releases page](https://github.com/abaga129/tekisuto/releases) as a signed APK, tagged
+`v<version>-build.<run>` (for example `v1.0.0-alpha-build.12`). Versions with a suffix such as
+`-alpha` are marked as pre-releases. The release notes list the changes since the previous
+release. Because every release is signed with the same key, each one installs as an update over
+the last.
+
+Releases need a signing key, set up once:
+
+1. Create a keystore outside the repository (the JDK bundled with Android Studio has `keytool`):
+
+   ```bash
+   keytool -genkeypair -v -keystore ~/tekisuto-release.jks -alias tekisuto -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Encode it for GitHub:
+
+   ```bash
+   base64 -w0 ~/tekisuto-release.jks > ~/tekisuto-release.jks.b64
+   ```
+
+3. In the repository on GitHub, open **Settings → Secrets and variables → Actions** and add
+   four repository secrets:
+   - `TEKISUTO_KEYSTORE_BASE64`: the contents of `tekisuto-release.jks.b64`
+   - `TEKISUTO_KEYSTORE_PASSWORD`: the keystore password
+   - `TEKISUTO_KEY_ALIAS`: `tekisuto`
+   - `TEKISUTO_KEY_PASSWORD`: the key password (the same as the keystore password unless you
+     set a different one)
+
+4. Delete the `.b64` file, and back up `tekisuto-release.jks` and its passwords somewhere safe.
+   If the key is lost, later releases can't install as updates over earlier ones.
+
+Until the secrets exist, the release job skips with a warning and the build still passes. To
+sign a release build locally, set `TEKISUTO_KEYSTORE` (the keystore's path) and the three
+password and alias variables above, then run `./gradlew assembleRelease`.
+
 ## License
 
 This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
