@@ -138,19 +138,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/manage_profiles_button" />
 
-    <ProgressBar
-        android:id="@+id/import_progress_bar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="32dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="32dp"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/show_floating_button" />
-
     <TextView
         android:id="@+id/current_profile_text"
         android:layout_width="wrap_content"
@@ -160,7 +147,7 @@
         android:visibility="visible"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/import_progress_bar"
+        app:layout_constraintTop_toBottomOf="@+id/show_floating_button"
         tools:text="Current Profile: Default" />
 
     <TextView

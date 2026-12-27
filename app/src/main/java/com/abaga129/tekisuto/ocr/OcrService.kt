@@ -1,81 +1,32 @@
 package com.abaga129.tekisuto.ocr
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.util.Log
-import kotlinx.coroutines.CoroutineScope
+import com.abaga129.tekisuto.data.db.entity.ProfileEntity
+import com.abaga129.tekisuto.data.repository.ProfileRepository
+import com.abaga129.tekisuto.text.OcrLanguage
+import javax.inject.Inject
+import javax.inject.Singleton
 
-/**
- * Interface for OCR services
- */
-interface OcrService {
-    /**
-     * Recognize text from a bitmap image
-     *
-     * @param bitmap The bitmap image to analyze
-     * @param callback Callback function with the recognized text
-     */
-    fun recognizeText(bitmap: Bitmap, callback: (String) -> Unit)
-    
-    /**
-     * Recognize text from a bitmap image with a specific profile
-     *
-     * @param bitmap The bitmap image to analyze
-     * @param profileId Optional profile ID to use for specific recognition
-     * @param callback Callback function with the recognized text
-     */
-    fun recognizeText(bitmap: Bitmap, profileId: Long, callback: (String) -> Unit)
-    
-    /**
-     * Extract individual words from the text for dictionary matching
-     * 
-     * @param text The OCR text result
-     * @return List of individual words
-     */
-    fun extractWords(text: String): List<String>
-    
-    /**
-     * Clean up resources
-     */
-    fun cleanup()
-    
-    /**
-     * Update service configuration if needed
-     */
-    fun updateConfiguration()
-    
-    companion object {
-        /**
-         * Factory method to create an OCR service based on the selected provider
-         *
-         * @param context Application context
-         * @param serviceType The type of OCR service to create
-         * @return An implementation of OcrService
-         */
-        fun createService(context: Context, serviceType: String): OcrService {
-            return when (serviceType) {
-                OcrServiceType.MLKIT -> MLKitOcrService(context)
-                "cloud" -> {
-                    // Handle deprecated cloud service type for backward compatibility
-                    Log.w("OcrService", "Cloud OCR Service is deprecated. Using MLKit instead.")
-                    MLKitOcrService(context)
-                }
-                OcrServiceType.GOOGLE_LENS -> GoogleLensOcrService(context)
-                OcrServiceType.TESSERACT -> TesseractOcrService(context)
-                // Add more service types here as they are implemented
-                else -> MLKitOcrService(context) // Default fallback
-            }
+/** Runs OCR with the active profile's backend and language and returns laid-out blocks. */
+@Singleton
+class OcrService @Inject constructor(
+    private val profiles: ProfileRepository,
+    private val mlKit: MlKitOcrEngine,
+    private val tesseract: TesseractOcrEngine,
+) {
+    suspend fun recognize(bitmap: Bitmap, profile: ProfileEntity? = null): OcrResult {
+        val settings = profile ?: profiles.requireActive()
+        val language = OcrLanguage.fromPref(settings.ocrLanguage)
+        val engine = when (OcrBackend.fromPref(settings.ocrService)) {
+            OcrBackend.ML_KIT -> mlKit
+            OcrBackend.TESSERACT -> tesseract
         }
+        val raw = engine.recognize(bitmap, language)
+        val corrected = if (language.script == OcrLanguage.Script.LATIN) {
+            raw.map { block -> block.map { it.copy(text = OcrTextCorrection.correctLatin(it.text)) } }
+        } else {
+            raw
+        }
+        return OcrResult(OcrLayout.arrange(corrected, language.isCjk), bitmap.width, bitmap.height)
     }
-}
-
-/**
- * OCR Service Type constants
- */
-object OcrServiceType {
-    const val MLKIT = "mlkit"
-    // Removed Cloud OCR Service type
-    const val GOOGLE_LENS = "glens"
-    const val TESSERACT = "tesseract"
-    // Add more service types as they are implemented
 }

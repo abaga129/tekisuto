@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Night mode colors -->
-    <color name="card_background">#242424</color>
-    <color name="text_dark">#E0E0E0</color>
     <color name="reading_text_color">#B0BEC5</color>
-    <color name="part_of_speech_color">#90A4AE</color>
-    <color name="light_gray">#303030</color>
-    <color name="frequency_color">#E65100</color>
     <color name="card_exported">#1A365C</color>
     <color name="exported_hint">#4CAF50</color>
     <color name="headerBackground">#1E2730</color>

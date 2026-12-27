@@ -1,37 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    package="com.abaga129.tekisuto">
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE" />
-    <!-- Camera permission for camera OCR -->
+    <!-- Camera OCR (optional: the app works without a camera) -->
     <uses-permission android:name="android.permission.CAMERA" />
-
-    <!-- For saving OCR results -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <!-- Media permissions for API 29+ -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" android:minSdkVersion="33"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" android:minSdkVersion="33"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" android:minSdkVersion="33"/>
-    
-    <!-- For ML Kit OCR and Tesseract functionalities -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <!-- Tesseract language data, ML Kit model downloads, Azure TTS -->
     <uses-permission android:name="android.permission.INTERNET" />
-    
-    <!-- For AnkiDroid integration and app whitelist -->
+    <!-- Adding notes through AnkiDroid's content API -->
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+    <!-- App whitelist lists installed launcher apps -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
     <queries>
-        <!-- Specific package for AnkiDroid -->
         <package android:name="com.ichi2.anki" />
-        
-        <!-- Allow querying all installed packages -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
         </intent>
     </queries>
-    
-    <!-- For querying packages in Android 11+ -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" 
-        tools:ignore="QueryAllPackagesPermission" />
 
     <application
         android:name=".TekisutoApplication"
@@ -41,11 +31,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Tekisuto"
-        android:requestLegacyExternalStorage="${requestLegacyExternalStorage}"
         android:largeHeap="true">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.main.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -65,42 +54,29 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
         
-        <!-- Explicitly register the broadcast receiver for Android 15+ -->
-        <receiver
-            android:name=".receiver.FloatingButtonReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.abaga129.tekisuto.action.SHOW_FLOATING_BUTTON" />
-            </intent-filter>
-        </receiver>
 
         <activity
-            android:name=".ui.OCRResultActivity"
+            android:name=".ui.lookup.LookupActivity"
             android:exported="false"
-            android:windowSoftInputMode="adjustPan"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" 
-            android:resizeableActivity="true"
-            android:supportsPictureInPicture="false" />
+            android:windowSoftInputMode="adjustResize" />
             
         <activity
             android:name=".ui.dictionary.DictionaryBrowserActivity"
             android:exported="false" />
             
         <activity
-            android:name=".ui.ImageCropActivity"
+            android:name=".ui.capture.ImageCropActivity"
             android:exported="false"
             android:label="@string/crop_image" />
             
         <activity
-            android:name=".ui.CameraCaptureActivity"
+            android:name=".ui.capture.CameraCaptureActivity"
             android:exported="false"
-            android:label="Camera OCR"
-            android:screenOrientation="portrait"
+            android:label="@string/camera_ocr"
             android:theme="@style/Theme.Tekisuto.NoActionBar" />
             
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
             
         <activity
@@ -125,14 +101,24 @@
             
         <activity
             android:name=".ui.profile.ProfileManagerActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/profile_manager_title" />
             
         <activity
             android:name=".ui.whitelist.AppWhitelistActivity"
             android:exported="false"
             android:theme="@style/Theme.Tekisuto.NoActionBar"
-            android:label="App Whitelist" />
+            android:label="@string/app_whitelist_title" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"

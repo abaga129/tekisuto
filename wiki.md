@@ -34,7 +34,7 @@ Tekisuto ("text" in Japanese) is an OCR-powered dictionary lookup tool designed 
 
 ### Requirements
 
-- Android 9 (API 28) or newer
+- Android 13 (API 33) or newer
 - AnkiDroid app (optional, for flashcard integration)
 - Yomitan/Yomichan format dictionaries (`.zip` files)
 

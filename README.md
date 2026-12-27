@@ -6,17 +6,16 @@ Tekisuto ("text" in Japanese) is an OCR-powered dictionary lookup tool for langu
 
 ## OCR Backends
 
-Tekisuto offers multiple OCR (Optical Character Recognition) options to suit your needs:
+Tekisuto recognizes text on-device with either backend:
 
-- **ML Kit OCR**: Fast, on-device recognition powered by Google's ML Kit
-- **Cloud OCR**: Higher accuracy recognition using cloud-based services (requires API key)
-- **Google Lens**: Leverages Google's powerful visual search technology for text recognition
-- **Tesseract OCR**: Open-source OCR engine with excellent multilingual support
+- **ML Kit OCR**: Fast recognition powered by Google's ML Kit (Latin, Chinese, Japanese, Korean, Devanagari)
+- **Tesseract OCR**: Open-source engine; language data downloads on first use
 
-For detailed information about the Tesseract OCR backend, see [Tesseract OCR Backend](TESSERACT_OCR_BACKEND.md).
+For details on the Tesseract backend, see [Tesseract OCR Backend](TESSERACT_OCR_BACKEND.md). For how the code is organized, see [Architecture](ARCHITECTURE.md).
 
 ## Features
 
+- **Translate Screen**: Double-tap the floating button (or pick *Translate Screen* from its menu) to cover the screen with translations, in place, like Google Lens. Tap any block to see the original and translation side by side, copy them, or look the words up. Translation runs on-device with ML Kit.
 - **OCR Text Extraction**: Capture text from any app that doesn't block screenshots
 - **Dictionary Lookup**: Support for Yomitan/Yomichan format dictionaries
 - **Multiple Profiles**: Configure different settings for various languages or learning setups
@@ -25,17 +24,18 @@ For detailed information about the Tesseract OCR backend, see [Tesseract OCR Bac
 - **Smart Search Results**: Exact matches are prioritized at the top of search results
 - **Visual Dictionary Management**: Dictionary entries show which words have been exported to Anki
 - **Text Area Selection**: Precisely crop the area containing text you want to scan
-- **Multiple OCR Backends**: Choose between ML Kit, Cloud OCR, Google Lens, and Tesseract OCR
+- **Two OCR Backends**: ML Kit or Tesseract, chosen per profile
 - **Anki Deck Import**: Import words from Anki packages (.apkg files) to track already studied vocabulary
-- **Privacy-focused**: All processing happens on-device with no cloud services required
+- **Privacy-focused**: OCR and translation run on-device (only text-to-speech, if enabled, uses Azure)
 
 ## How It Works
 
-1. Activate the floating OCR button through the accessibility service
-2. Capture a screenshot and crop the text area
-3. The app performs OCR on the selected area
-4. Extracted text is matched against your imported dictionaries
-5. Export results to AnkiDroid or save for later reference
+1. Enable the Tekisuto accessibility service; a floating button appears
+2. Double-tap it to translate the screen in place, or tap it for the menu:
+   - **Translate Screen**: Lens-style translated overlay
+   - **Scan and Look Up**: crop part of the screen, then look its words up in your dictionaries
+   - **Camera OCR**: the same, from a photo
+3. Export dictionary entries to AnkiDroid as flashcards
 
 For detailed instructions, see the [Tekisuto User Guide](wiki.md).
 
@@ -64,7 +64,7 @@ Streamline your flashcard creation workflow:
 
 ## Requirements
 
-- Android 9 (API 28) or newer
+- Android 13 (API 33) or newer
 - AnkiDroid app (optional, for flashcard integration)
 
 ## Building from Source
@@ -73,8 +73,11 @@ Streamline your flashcard creation workflow:
 # Clone the repository
 git clone https://github.com/abaga129/Tekisuto.git
 
-# Build debug APK
+# Build debug APK (needs JDK 17 or newer, such as the one bundled with Android Studio)
 ./gradlew assembleDebug
+
+# Run unit tests
+./gradlew testDebugUnitTest
 
 # Install on connected device
 ./gradlew installDebug

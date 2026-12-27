@@ -32,10 +32,8 @@
     </style>
     
     <!-- Action bar overlay theme -->
-    <style name="Theme.Tekisuto.AppBarOverlay" parent="ThemeOverlay.MaterialComponents.Dark.ActionBar" />
     
     <!-- Popup overlay theme -->
-    <style name="Theme.Tekisuto.PopupOverlay" parent="ThemeOverlay.MaterialComponents.Dark" />
     
     <!-- OCR Popup Card style for night mode -->
     <style name="Widget.Tekisuto.OcrPopupCard" parent="Widget.MaterialComponents.CardView">
@@ -56,9 +54,4 @@
     </style>
     
     <!-- Card style for night mode -->
-    <style name="Widget.Tekisuto.CardView" parent="Widget.MaterialComponents.CardView">
-        <item name="cardElevation">2dp</item>
-        <item name="cardCornerRadius">8dp</item>
-        <item name="cardBackgroundColor">?attr/colorSurface</item>
-    </style>
 </resources>

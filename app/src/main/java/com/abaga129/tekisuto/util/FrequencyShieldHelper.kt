@@ -10,8 +10,7 @@ import com.abaga129.tekisuto.R
 /**
  * Helper class for handling frequency shield display and coloring
  */
-class FrequencyShieldHelper {
-    companion object {
+object FrequencyShieldHelper {
         // Frequency thresholds for color coding
         private const val COMMON_THRESHOLD = 2000   // Frequencies 1-2000 are common
         private const val UNCOMMON_THRESHOLD = 10000 // Frequencies 2001-10000 are uncommon
@@ -45,7 +44,7 @@ class FrequencyShieldHelper {
             frequencyValueView.text = displayText
             
             // Get the right side background drawable for color changes
-            val rightBackground = frequencyValueView.background as? GradientDrawable
+            val rightBackground = frequencyValueView.background?.mutate() as? GradientDrawable
             
             // Determine the color based on frequency thresholds
             val colorResId = when {
@@ -96,4 +95,3 @@ class FrequencyShieldHelper {
             }
         }
     }
-}

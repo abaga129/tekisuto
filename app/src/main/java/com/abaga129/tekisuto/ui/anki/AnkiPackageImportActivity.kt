@@ -3,7 +3,6 @@ package com.abaga129.tekisuto.ui.anki
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.util.Log
 import android.view.MenuItem
 import android.view.View
 import android.widget.AdapterView
@@ -16,8 +15,10 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.abaga129.tekisuto.R
-import com.abaga129.tekisuto.ui.BaseEdgeToEdgeActivity
-import com.abaga129.tekisuto.util.AnkiPackageImporter
+import com.abaga129.tekisuto.anki.AnkiPackageImporter
+import com.abaga129.tekisuto.ui.BaseActivity
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -25,7 +26,11 @@ import kotlinx.coroutines.withContext
 /**
  * Activity for importing words from Anki package files (.apkg) and ZIP files containing Anki data
  */
-class AnkiPackageImportActivity : BaseEdgeToEdgeActivity() {
+@AndroidEntryPoint
+class AnkiPackageImportActivity : BaseActivity() {
+
+    @Inject lateinit var ankiImporter: AnkiPackageImporter
+
 
     private lateinit var selectFileButton: Button
     private lateinit var fieldSpinner: Spinner
@@ -34,7 +39,6 @@ class AnkiPackageImportActivity : BaseEdgeToEdgeActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
     
-    private lateinit var ankiImporter: AnkiPackageImporter
     
     private var selectedUri: Uri? = null
     private var fields: List<String> = emptyList()
@@ -55,15 +59,8 @@ class AnkiPackageImportActivity : BaseEdgeToEdgeActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_anki_package_import)
         
-        // Apply insets to the root view
-        applyInsetsToView(android.R.id.content)
-        
-        // Set up the action bar
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.import_anki_package_title)
-        
-        // Initialize the importer
-        ankiImporter = AnkiPackageImporter(this)
+        padForSystemBars()
+        showUpButton(getString(R.string.import_anki_package_title))
         
         // Initialize views
         selectFileButton = findViewById(R.id.select_apkg_button)
@@ -157,7 +154,6 @@ class AnkiPackageImportActivity : BaseEdgeToEdgeActivity() {
                     progressBar.visibility = View.GONE
                 }
             } catch (e: Exception) {
-                Log.e("AnkiImport", "Error processing APKG file", e)
                 
                 withContext(Dispatchers.Main) {
                     // Check for specific error messages
@@ -317,7 +313,6 @@ class AnkiPackageImportActivity : BaseEdgeToEdgeActivity() {
                     progressBar.visibility = View.GONE
                 }
             } catch (e: Exception) {
-                Log.e("AnkiImport", "Error importing words", e)
                 
                 withContext(Dispatchers.Main) {
                     // Display a more detailed error dialog for compatibility errors

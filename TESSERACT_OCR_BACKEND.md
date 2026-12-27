@@ -4,7 +4,7 @@ This document describes the new Tesseract OCR backend integration for the Tekisu
 
 ## Overview
 
-Tesseract OCR is an open-source optical character recognition engine that provides accurate text recognition across multiple languages. This implementation adds Tesseract OCR as an alternative OCR backend in Tekisuto, alongside the existing ML Kit, Cloud OCR, and Google Lens options.
+Tesseract OCR is an open-source optical character recognition engine that provides accurate text recognition across multiple languages. This implementation adds Tesseract OCR as an alternative OCR backend in Tekisuto, alongside ML Kit.
 
 ## Features
 

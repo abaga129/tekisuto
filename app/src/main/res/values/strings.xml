@@ -16,7 +16,7 @@
     <string name="show_floating_button">Show Floating Button</string>
 
     <!-- Accessibility Service -->
-    <string name="accessibility_service_description">Provides OCR functionality for any screen content via a movable floating button</string>
+    <string name="accessibility_service_description">Shows a floating button that reads, translates and looks up text on your screen. Tekisuto takes a screenshot only when you tap the button.</string>
     <string name="accessibility_service_summary">Use the floating button to scan any text on screen</string>
     
     <!-- OCR Settings -->
@@ -31,23 +31,15 @@
     
     <string-array name="ocr_service_entries">
         <item>Google ML Kit</item>
-        <item>Google Lens (expiremental)</item>
         <item>Tesseract OCR</item>
     </string-array>
     
     <string-array name="ocr_service_values">
         <item>mlkit</item>
-        <item>glens</item>
         <item>tesseract</item>
     </string-array>
     
     <!-- Screenshot Settings -->
-    <string name="hide_accessibility_button_title">Hide Accessibility Button</string>
-    <string name="hide_accessibility_button_summary">Attempt to remove the accessibility button from screenshots</string>
-    <string name="enable_long_press_capture_title">Enable Long-Press Capture</string>
-    <string name="enable_long_press_capture_summary">Directly capture screen without menu when long-pressing the button</string>
-    <string name="long_press_duration_title">Long-Press Duration</string>
-    <string name="long_press_duration_summary">Duration in milliseconds for detecting a long press</string>
     
     <string-array name="ocr_language_entries">
         <item>English</item>
@@ -77,7 +69,8 @@
 
     <!-- Popup Menu -->
     <string name="menu_title">Tekisuto Scan</string>
-    <string name="perform_ocr">Scan Text (OCR)</string>
+    <string name="perform_ocr">Scan and Look Up</string>
+    <string name="translate_screen">Translate Screen</string>
     <string name="camera_ocr">Camera OCR</string>
     <string name="close">Close</string>
     <string name="exit_tekisuto">Exit Tekisuto</string>
@@ -87,22 +80,11 @@
     <string name="screenshot_description">Screenshot of scanned content</string>
     <string name="recognized_text">Recognized Text:</string>
     <string name="copy">Copy Text</string>
-    <string name="save">Save to File</string>
-    <string name="text_copied">Text copied to clipboard</string>
     <string name="dictionary_matches">Dictionary Matches</string>
     <string name="no_dictionary_matches">No dictionary matches found</string>
-    <string name="searching_dictionary">Searching dictionary…</string>
-    <string name="search_dictionary">Find Dictionary Matches</string>
-    <string name="select_text_hint">Select text for specific lookup</string>
-    <string name="lookup_selected_text">Dictionary Lookup</string>
-    <string name="search" tools:ignore="DuplicateCrowdInStrings">Search</string>
     
     <string name="import_dictionary">Import Dictionary</string>
-    <string name="importing_dictionary">Importing dictionary…</string>
     <string name="import_success">Dictionary imported successfully</string>
-    <string name="import_error">Error importing dictionary</string>
-    <string name="import_error_with_message">Error importing dictionary: %1$s</string>
-    <string name="dictionary_info">Dictionary: %1$s (%2$s→%3$s)</string>
     <string name="dictionary_entries_count">Loaded dictionary with %1$d entries</string>
     
     <!-- Dictionary Browser -->
@@ -112,21 +94,10 @@
     <string name="clear_search">Clear search</string>
     <string name="no_dictionary_results">No dictionary entries found</string>
     <string name="dictionary_stats">Dictionary contains %1$d entries</string>
-    <string name="search_dictionary_button" tools:ignore="DuplicateCrowdInStrings">Search</string>
     <string name="clear_dictionary" tools:ignore="DuplicateCrowdInStrings">Clear Dictionary</string>
-    <string name="clear_dictionary_title" tools:ignore="DuplicateCrowdInStrings">Clear Dictionary</string>
     <string name="clear_dictionary_message">Are you sure you want to delete all dictionary entries? This action cannot be undone.</string>
-    <string name="clear">Clear</string>
-    <string name="dictionary_cleared">Dictionary cleared successfully</string>
-    <string name="error_clearing_dictionary">Error clearing dictionary: %1$s</string>
     
     <!-- Dictionary Entry Display -->
-    <string name="frequency_info">Frequency: #%1$d</string>
-    <string name="pitch_accent_info">Pitch Accent: %1$s</string>
-    <string name="pitch_accent_heiban">平板型 (heiban) [0]</string>
-    <string name="pitch_accent_atamadaka">頭高型 (atamadaka) [1]</string>
-    <string name="pitch_accent_nakadaka">中高型 (nakadaka) [%1$d]</string>
-    <string name="pitch_accent_odaka">尾高型 (odaka) [%1$d]</string>
     
     <!-- AnkiDroid Integration -->
     <string name="anki_config_title">AnkiDroid Integration Setup</string>
@@ -157,38 +128,25 @@
     <string name="configure_anki">Configure AnkiDroid</string>
     <string name="export_to_anki">Export to AnkiDroid</string>
     <string name="anki_configuration_not_set">AnkiDroid configuration not set</string>
-    <string name="anki_load_data_error">Failed to load AnkiDroid data</string>
-    <string name="anki_load_fields_error">Failed to load fields for selected note type</string>
     <string name="select_deck_error">Please select a deck</string>
     <string name="select_model_error">Please select a note type</string>
     <string name="word_field_required">Word field is required</string>
     <string name="definition_field_required">Definition field is required</string>
-    <string name="test_note_added">Test note added to AnkiDroid</string>
-    <string name="test_note_failed">Failed to add test note</string>
-    <string name="test_note_error">Error adding test note: %1$s</string>
     <string name="export_success">Exported to AnkiDroid</string>
-    <string name="export_failed">Failed to export to AnkiDroid</string>
     <string name="export_error">Error exporting to AnkiDroid: %1$s</string>
     
     <!-- Dictionary Manager -->
     <string name="dictionary_manager_title">Dictionary Manager</string>
     <string name="manage_dictionaries">Manage Dictionaries</string>
     <string name="no_dictionaries">No dictionaries imported</string>
-    <string name="no_profile_dictionaries">This profile has no dictionaries. Switch to \"Show All Dictionaries\" to add dictionaries to this profile.</string>
     <string name="delete_dictionary">Delete Dictionary</string>
     <string name="delete_dictionary_confirm">Are you sure you want to delete this dictionary? This action cannot be undone.</string>
-    <string name="dictionary_deleted">Dictionary deleted</string>
-    <string name="error_deleting_dictionary">Error deleting dictionary</string>
     <string name="move_up">Move Up</string>
     <string name="move_down">Move Down</string>
     <string name="dictionary_priority_format">Priority: %1$d</string>
     <string name="dictionary_entry_count">Entries: %1$d</string>
-    <string name="dictionary_frequency_count">Frequency Entries: %1$d</string>
-    <string name="dictionary_pitch_accent_count">Pitch Accent Entries: %1$d</string>
     <string name="dictionary_author">Author: %1$s</string>
     <string name="dictionary_languages">Languages: %1$s → %2$s</string>
-    <string name="dictionary_priority_updated">Dictionary priority updated</string>
-    <string name="priority_change_error">Error updating dictionary priority</string>
     
     <!-- Translation Settings -->
     <string name="translate_ocr_title">Auto-Translate OCR Text</string>
@@ -196,11 +154,7 @@
     <string name="translate_target_language_title">Target Language</string>
     <string name="translate_target_language_summary">Language to translate OCR text into</string>
     <string name="translation_field">Translation Field:</string>
-    <string name="translating">Translating text…</string>
-    <string name="translation_error">Error translating text: %1$s</string>
     <string name="tap_word_hint">Tap any word to look it up in the dictionary</string>
-    <string name="showing_all_matches">Showing all %1$d matches for \"%2$s\"</string>
-    <string name="word_translated">%1$s → %2$s</string>
     
     <string-array name="translate_language_entries">
         <item>English</item>
@@ -237,11 +191,8 @@
     <string name="azure_speech_region_title">Azure Speech Region</string>
     <string name="azure_speech_region_summary">Region for your Azure Speech resource (e.g., eastus)</string>
     <string name="play_audio">Play Audio</string>
-    <string name="audio_unavailable">Audio unavailable</string>
-    <string name="generating_audio">Generating audio…</string>
-    <string name="audio_generation_failed">Failed to generate audio</string>
+    <string name="no_definition_available">(No definition available)</string>
     <string name="audio_generation_missing_api_key">Azure Speech API key not configured</string>
-    <string name="audio_playing">Playing audio…</string>
     <string name="audio_field">Audio File:</string>
     
     <!-- Anki Package Import -->
@@ -265,7 +216,6 @@
     <string name="select_voice_title">Select Text-to-Speech Voice</string>
     <string name="search_voice_hint">Search by name, language, or gender</string>
     <string name="no_voices_found">No voices found</string>
-    <string name="loading_voices">Loading voices…</string>
     <string name="error_loading_voices">Error loading voices. Check your API key and internet connection.</string>
     <string name="refresh">Refresh</string>
     <string name="cancel">Cancel</string>
@@ -276,7 +226,6 @@
     <string name="voice_status_preview">Preview</string>
     <string name="select_voice_button">Select Voice</string>
     <string name="voice_name_label">Voice:</string>
-    <string name="cannot_get_voices">Cannot retrieve voice list. Please check your Azure Speech API key and region.</string>
     <string name="test_voice">Test Voice</string>
     
     <!-- Profile Manager -->
@@ -287,36 +236,17 @@
     <string name="edit_profile">Edit Profile</string>
     <string name="delete_profile">Delete Profile</string>
     <string name="delete_profile_confirm">Are you sure you want to delete this profile? This will delete all profile-specific settings but will not delete dictionary entries.</string>
-    <string name="profile_deleted">Profile deleted</string>
-    <string name="error_deleting_profile">Error deleting profile</string>
-    <string name="profile_name">Profile Name</string>
     <string name="profile_name_hint">Enter profile name</string>
-    <string name="profile_created">Profile created successfully</string>
-    <string name="profile_updated">Profile updated successfully</string>
-    <string name="profile_creation_error">Error creating profile</string>
     <string name="default_profile">Default profile</string>
     <string name="set_as_default">Set as Default</string>
     <string name="current_profile">Current Profile: %1$s</string>
-    <string name="switch_profile">Switch Profile</string>
     <string name="profile_switched">Switched to profile: %1$s</string>
     <string name="use_in_profile">Use with active profile</string>
-    <string name="show_all_dictionaries">Show All Dictionaries</string>
-    <string name="show_profile_dictionaries">Show Profile Dictionaries</string>
-    <string name="profile_no_dictionaries">This profile has no dictionaries. Check dictionaries to add them to your profile.</string>
     
     <!-- App Whitelist -->
     <string name="app_whitelist_title">App Whitelist</string>
-    <string name="enable_app_whitelist_title">Enable App Whitelist</string>
-    <string name="enable_app_whitelist_summary">Only show floating button for selected apps</string>
-    <string name="manage_app_whitelist_title">Manage App Whitelist</string>
-    <string name="manage_app_whitelist_summary">Select apps for which the floating button should appear</string>
-    <string name="no_apps_whitelisted">No apps selected for whitelist</string>
-    <string name="search_apps">Search apps</string>
-    <string name="apps_whitelisted_count">%1$d app(s) selected</string>
     
     <!-- Pitch Accent -->
-    <string name="pitch_accent_title">Pitch Accent</string>
-    <string name="no_pitch_accent_data">No pitch accent data available</string>
     
     <!-- Pitch Accent Export Arrays -->
     <string-array name="pitch_export_format_entries">
@@ -344,4 +274,30 @@
         <item>MODERN_BARS</item>
         <item>MINIMALIST</item>
     </string-array>
+
+    <!-- Screen translation overlay -->
+    <string name="overlay_show_original">Original</string>
+    <string name="overlay_show_translation">Translated</string>
+    <string name="overlay_look_up">Look up words</string>
+    <string name="overlay_recognizing">Reading text…</string>
+    <string name="overlay_translating">Translating…</string>
+    <string name="overlay_no_text">No text found on screen</string>
+    <string name="overlay_tap_hint">Tap text for details</string>
+    <string name="overlay_capture_failed">Couldn\'t capture the screen. Some apps block screenshots.</string>
+    <string name="overlay_error">Translation failed: %1$s</string>
+    <string name="overlay_languages">%1$s → %2$s</string>
+    <string name="copied_to_clipboard">Copied</string>
+    <string name="floating_button_hidden">Tekisuto floating button hidden. Show it again from the app.</string>
+    <string name="camera_permission_required">Camera permission is needed to scan with the camera.</string>
+    <string name="photo_capture_failed">Photo capture failed: %1$s</string>
+    <string name="crop_failed">Couldn\'t crop the screenshot</string>
+    <string name="no_text_found">No text found</string>
+    <string name="anki_permission_denied">Tekisuto needs AnkiDroid\'s permission to add cards. You can grant it in Android\'s app settings.</string>
+    <string name="floating_button_shown">Floating button shown</string>
+    <string name="active_profile">Active</string>
+    <string name="switch_to_new_profile">Switch to this profile</string>
+    <string name="voice_test_failed">Couldn\'t play the test voice. Check the Azure key, region and your connection.</string>
+    <string name="import_empty">That dictionary had no entries Tekisuto could read.</string>
+    <string name="import_failed">Import failed: %1$s</string>
+    <string name="no_apps_found">No apps found</string>
 </resources>

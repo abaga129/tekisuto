@@ -16,25 +16,26 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.abaga129.tekisuto.R
 import com.abaga129.tekisuto.ui.adapter.VoiceSelectionAdapter
-import com.abaga129.tekisuto.util.AzureVoiceInfo
-import com.abaga129.tekisuto.util.AzureVoiceService
-import com.abaga129.tekisuto.util.SpeechService
-import com.abaga129.tekisuto.util.VoiceTestHelper
+import com.abaga129.tekisuto.speech.AzureVoiceInfo
+import com.abaga129.tekisuto.speech.AzureVoiceService
+import com.abaga129.tekisuto.speech.SpeechService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 /**
  * Dialog for selecting an Azure Text-to-Speech voice
  */
+/** Lists Azure voices for [languageCode] and lets the user test and pick one. */
 class VoiceSelectionDialog(
     context: Context,
+    private val voiceService: AzureVoiceService,
+    private val speechService: SpeechService,
     private val currentVoiceName: String,
     private val languageCode: String,
-    private val onVoiceSelected: (String) -> Unit
+    private val onVoiceSelected: (String) -> Unit,
 ) : Dialog(context), CoroutineScope {
 
     private val job = Job()
@@ -51,11 +52,7 @@ class VoiceSelectionDialog(
     private lateinit var btnRefresh: Button
     private lateinit var btnTestVoice: Button
     
-    // Adapters and services
     private lateinit var adapter: VoiceSelectionAdapter
-    private lateinit var voiceService: AzureVoiceService
-    private lateinit var speechService: SpeechService
-    private lateinit var voiceTestHelper: VoiceTestHelper
     
     // Selected voice
     private var selectedVoice: AzureVoiceInfo? = null
@@ -66,11 +63,6 @@ class VoiceSelectionDialog(
         
         // Set dialog title
         setTitle(R.string.voice_selection_title)
-        
-        // Initialize services
-        voiceService = AzureVoiceService(context)
-        speechService = SpeechService(context)
-        voiceTestHelper = VoiceTestHelper(context)
         
         // Initialize UI components
         recyclerView = findViewById(R.id.voices_recycler_view)
@@ -154,27 +146,16 @@ class VoiceSelectionDialog(
      * Test the selected voice
      */
     private fun testSelectedVoice(voiceName: String) {
-        // Disable test button during test
         btnTestVoice.isEnabled = false
-        
-        // Launch a coroutine to test the voice
         launch {
-            val success = voiceTestHelper.testVoice(voiceName, languageCode)
-            
-            // Re-enable test button
+            val result = speechService.speak(SpeechService.sampleText(languageCode), languageCode, voiceName)
             btnTestVoice.isEnabled = true
-            
-            if (!success) {
-                // Show toast with error message
-                Toast.makeText(
-                    context,
-                    "Failed to test voice. Check API key and internet connection.",
-                    Toast.LENGTH_SHORT
-                ).show()
+            if (result !is SpeechService.Result.Success) {
+                Toast.makeText(context, R.string.voice_test_failed, Toast.LENGTH_SHORT).show()
             }
         }
     }
-    
+
     /**
      * Load available voices from the Azure service
      */
@@ -187,9 +168,7 @@ class VoiceSelectionDialog(
                 emptyView.visibility = View.GONE
                 
                 // Get voices
-                val voices = withContext(Dispatchers.IO) {
-                    voiceService.getVoices()
-                }
+                val voices = voiceService.getVoices()
                 
                 // Filter voices to appropriate language if specified
                 val filteredVoices = if (languageCode.isNotEmpty()) {
@@ -203,11 +182,7 @@ class VoiceSelectionDialog(
                 }
                 
                 // Log the filtering results for debugging
-                android.util.Log.d("VoiceSelectionDialog", "Language code: $languageCode")
-                android.util.Log.d("VoiceSelectionDialog", "Total voices: ${voices.size}")
-                android.util.Log.d("VoiceSelectionDialog", "Filtered voices: ${filteredVoices.size}")
                 if (filteredVoices.isNotEmpty()) {
-                    android.util.Log.d("VoiceSelectionDialog", "First voice: ${filteredVoices[0].name}, locale: ${filteredVoices[0].locale}")
                 }
                 
                 // Update UI based on results

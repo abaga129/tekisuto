@@ -1,57 +1,31 @@
 package com.abaga129.tekisuto.ui.settings
 
 import android.os.Bundle
-import android.util.Log
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.abaga129.tekisuto.R
-import com.abaga129.tekisuto.ui.BaseEdgeToEdgeActivity
-import com.abaga129.tekisuto.viewmodel.ProfileViewModel
+import com.abaga129.tekisuto.data.repository.ProfileRepository
+import com.abaga129.tekisuto.ui.BaseActivity
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-private const val TAG = "SettingsActivity"
+@AndroidEntryPoint
+class SettingsActivity : BaseActivity() {
 
-class SettingsActivity : BaseEdgeToEdgeActivity() {
-
-    private lateinit var profileViewModel: ProfileViewModel
+    @Inject lateinit var profiles: ProfileRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-        
-        // Apply insets to the root view
-        applyInsetsToView(android.R.id.content)
-        
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.ocr_settings_title)
-        
-        // Initialize the ProfileViewModel
-        profileViewModel = ViewModelProvider(this).get(ProfileViewModel::class.java)
-        
-        // Load profiles and ensure a current profile is selected
-        Log.d(TAG, "Loading profiles in SettingsActivity")
-        profileViewModel.loadProfiles()
-        
+        padForSystemBars()
+        showUpButton(getString(R.string.ocr_settings_title))
+
         if (savedInstanceState == null) {
-            supportFragmentManager
-                .beginTransaction()
-                .replace(R.id.settings_container, SettingsFragment())
-                .commit()
+            // The fragment reads the active profile while it inflates, so load it first.
+            lifecycleScope.launch {
+                profiles.requireActive()
+                supportFragmentManager.beginTransaction().replace(R.id.settings_container, SettingsFragment()).commit()
+            }
         }
-    }
-    
-    override fun onResume() {
-        super.onResume()
-        
-        // Ensure we have a current profile loaded
-        if (profileViewModel.currentProfile.value == null) {
-            Log.d(TAG, "onResume: No current profile, loading one")
-            profileViewModel.loadCurrentProfile()
-        } else {
-            Log.d(TAG, "onResume: Current profile is ${profileViewModel.currentProfile.value?.name}")
-        }
-    }
-    
-    override fun onSupportNavigateUp(): Boolean {
-        onBackPressed()
-        return true
     }
 }

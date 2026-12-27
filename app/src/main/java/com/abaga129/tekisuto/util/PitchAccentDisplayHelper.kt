@@ -1,6 +1,7 @@
 package com.abaga129.tekisuto.util
 
 import android.content.Context
+import com.abaga129.tekisuto.text.PitchAccent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableString
@@ -19,9 +20,7 @@ import com.abaga129.tekisuto.R
  * Helper class for displaying pitch accent information in a Yomichan-style format
  * Provides visual graphs and formatted text for Japanese pitch accent patterns
  */
-class PitchAccentDisplayHelper {
-    companion object {
-        private const val TAG = "PitchAccentDisplay"
+object PitchAccentDisplayHelper {
         
         /**
          * Setup the complete pitch accent display including graph and text
@@ -76,130 +75,19 @@ class PitchAccentDisplayHelper {
             container.visibility = View.GONE
         }
         
-        /**
-         * Data class to hold parsed pitch accent information
-         */
         private data class PitchAccentData(
             val reading: String,
-            val pitchPosition: Int, // 0 = heiban, >0 = position of drop
-            val morae: List<String>, // Individual mora units
-            val patternType: PitchPatternType,
-            val visualPattern: String // Reading with visual markers
+            val pitchPosition: Int,
+            val morae: List<String>,
+            val patternType: PitchAccent.Pattern,
+            val visualPattern: String,
         )
-        
-        /**
-         * Enum for different pitch accent pattern types
-         */
-        private enum class PitchPatternType(val displayName: String) {
-            HEIBAN("平板型"),      // Flat, no drop
-            ATAMADAKA("頭高型"),   // Drop after first mora
-            NAKADAKA("中高型"),    // Drop in middle
-            ODAKA("尾高型")        // Drop at end (before particle)
-        }
-        
-        /**
-         * Parse pitch accent data from various formats
-         */
+
         private fun parsePitchAccentData(reading: String, pitchAccent: String): PitchAccentData? {
-            if (reading.isEmpty()) return null
-            
-            // Convert reading to mora list
-            val morae = convertToMorae(reading)
-            if (morae.isEmpty()) return null
-            
-            // Parse pitch position
-            val pitchPosition = when {
-                pitchAccent.matches(Regex("^\\d+$")) -> pitchAccent.toIntOrNull() ?: 0
-                pitchAccent.contains("↓") -> findPitchDropPosition(pitchAccent, morae)
-                else -> 0
-            }
-            
-            // Determine pattern type
-            val patternType = determinePatternType(pitchPosition, morae.size)
-            
-            // Generate visual pattern
-            val visualPattern = generateVisualPattern(morae, pitchPosition)
-            
-            return PitchAccentData(reading, pitchPosition, morae, patternType, visualPattern)
+            val accent = PitchAccent.parse(reading, pitchAccent) ?: return null
+            return PitchAccentData(reading, accent.downstep, accent.morae, accent.pattern, accent.marked())
         }
-        
-        /**
-         * Convert Japanese text to mora units
-         * Handles basic hiragana/katakana combinations
-         */
-        private fun convertToMorae(text: String): List<String> {
-            val morae = mutableListOf<String>()
-            var i = 0
-            
-            while (i < text.length) {
-                val currentChar = text[i]
-                
-                // Check for small characters (っ, ゃ, ゅ, ょ, etc.)
-                if (i + 1 < text.length) {
-                    val nextChar = text[i + 1]
-                    if (isSmallKana(nextChar)) {
-                        morae.add(text.substring(i, i + 2))
-                        i += 2
-                        continue
-                    }
-                }
-                
-                morae.add(currentChar.toString())
-                i++
-            }
-            
-            return morae
-        }
-        
-        /**
-         * Check if a character is a small kana (ゃ、ゅ、ょ、っ、etc.)
-         */
-        private fun isSmallKana(char: Char): Boolean {
-            return char in setOf('ゃ', 'ゅ', 'ょ', 'っ', 'ャ', 'ュ', 'ョ', 'ッ')
-        }
-        
-        /**
-         * Find pitch drop position from pattern string like "か↓れー"
-         */
-        private fun findPitchDropPosition(pattern: String, morae: List<String>): Int {
-            val dropIndex = pattern.indexOf('↓')
-            if (dropIndex == -1) return 0
-            
-            // Count morae before the drop marker
-            val beforeDrop = pattern.substring(0, dropIndex)
-            return convertToMorae(beforeDrop).size
-        }
-        
-        /**
-         * Determine the pattern type based on pitch position and word length
-         */
-        private fun determinePatternType(pitchPosition: Int, moraeCount: Int): PitchPatternType {
-            return when (pitchPosition) {
-                0 -> PitchPatternType.HEIBAN
-                1 -> PitchPatternType.ATAMADAKA
-                moraeCount -> PitchPatternType.ODAKA
-                else -> PitchPatternType.NAKADAKA
-            }
-        }
-        
-        /**
-         * Generate visual pattern with pitch markers
-         */
-        private fun generateVisualPattern(morae: List<String>, pitchPosition: Int): String {
-            if (pitchPosition == 0) {
-                return morae.joinToString("")
-            }
-            
-            val result = StringBuilder()
-            for (i in morae.indices) {
-                result.append(morae[i])
-                if (i + 1 == pitchPosition) {
-                    result.append("↓")
-                }
-            }
-            return result.toString()
-        }
-        
+
         /**
          * Setup the reading text with pitch accent markings
          */
@@ -254,36 +142,9 @@ class PitchAccentDisplayHelper {
             }
         }
         
-        /**
-         * Calculate pitch levels for each mora (true = high, false = low)
-         */
-        private fun calculatePitchLevels(moraeCount: Int, pitchPosition: Int): List<Boolean> {
-            val levels = mutableListOf<Boolean>()
-            
-            for (i in 0 until moraeCount) {
-                when {
-                    pitchPosition == 0 -> {
-                        // Heiban: low first, then high
-                        levels.add(i > 0)
-                    }
-                    pitchPosition == 1 -> {
-                        // Atamadaka: high first, then low
-                        levels.add(i == 0)
-                    }
-                    i < pitchPosition -> {
-                        // Before drop: low first, then high
-                        levels.add(i > 0)
-                    }
-                    else -> {
-                        // After drop: low
-                        levels.add(false)
-                    }
-                }
-            }
-            
-            return levels
-        }
-        
+        private fun calculatePitchLevels(moraeCount: Int, pitchPosition: Int): List<Boolean> =
+            PitchAccent(List(moraeCount) { "" }, pitchPosition).levels
+
         /**
          * Create a pitch dot view
          */
@@ -340,7 +201,7 @@ class PitchAccentDisplayHelper {
          * Setup pattern type indicator
          */
         private fun setupPatternType(context: Context, textView: TextView, pitchData: PitchAccentData) {
-            val patternText = "[${pitchData.pitchPosition}] ${pitchData.patternType.displayName}"
+            val patternText = "[${pitchData.pitchPosition}] ${pitchData.patternType.japanese}"
             textView.text = patternText
             textView.visibility = View.VISIBLE
         }
@@ -356,4 +217,3 @@ class PitchAccentDisplayHelper {
             ).toInt()
         }
     }
-}

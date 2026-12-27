@@ -9,14 +9,11 @@
     <color name="accent_dark">#BC6859</color>     <!-- Darker coral -->
     <color name="accent_light">#FFA997</color>    <!-- Lighter coral -->
     
-    <color name="text_dark">#263238</color>       <!-- Dark blue-gray, close to icon center -->
     <color name="text_light">#EDF0F2</color>      <!-- Off-white like the icon "T" -->
     
     <!-- System colors (keeping for compatibility) -->
-    <color name="purple_200">#7AAAC0</color>      <!-- Mapped to primary_light -->
     <color name="purple_500">#4F7F98</color>      <!-- Mapped to primary -->
     <color name="purple_700">#345566</color>      <!-- Mapped to primary_dark -->
-    <color name="teal_200">#E08979</color>        <!-- Mapped to accent -->
     <color name="teal_700">#BC6859</color>        <!-- Mapped to accent_dark -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
@@ -26,24 +23,16 @@
     <color name="status_disabled">#E08979</color> <!-- Use accent color for disabled (more harmonious) -->
     
     <!-- Dictionary match colors -->
-    <color name="light_gray">#F5F5F5</color>
-    <color name="card_background">#FFFFFF</color>
     <color name="reading_text_color">#546E7A</color>     <!-- More bluish gray to match theme -->
-    <color name="part_of_speech_color">#78909C</color>   <!-- Lighter bluish gray -->
     
     <!-- Clickable text colors -->
-    <color name="clickable_word">#4F7F98</color>         <!-- Use primary color -->
-    <color name="clickable_word_pressed">#345566</color> <!-- Use primary_dark -->
 
-    <color name="clickable_word_background">#404F7F98</color>
-    <color name="clickable_word_border">#7A4F7F98</color>
     
     <!-- Exported word indicators -->
     <color name="card_exported">#F0F8FF</color>          <!-- Light blue background for exported cards -->
     <color name="exported_hint">#4CAF50</color>          <!-- Green checkmark color -->
     
     <!-- Frequency indicator -->
-    <color name="frequency_color">#FF9800</color>         <!-- Orange for frequency data -->
     
     <!-- Badge colors for dictionary frequency data -->
     <color name="badge_background">#4F7F98</color>       <!-- Primary color for badges -->
@@ -53,8 +42,6 @@
     
     <!-- Pitch accent colors -->
     <color name="accent_drop_color">#E53935</color>      <!-- Red for pitch drops (↓) -->
-    <color name="accent_rise_color">#2196F3</color>      <!-- Blue for pitch rises (↑) -->
-    <color name="pitch_accent_background">#F0F4F7</color><!-- Light background for pitch accent -->
     <color name="pitch_high">#4F7F98</color>             <!-- Primary color for high pitch -->
     <color name="pitch_low">#90A4AE</color>              <!-- Gray for low pitch -->
     <color name="pitch_connector">#B0BEC5</color>        <!-- Light gray for connecting lines -->

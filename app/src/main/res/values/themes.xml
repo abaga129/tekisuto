@@ -13,10 +13,7 @@
         <item name="windowNoTitle">true</item>
     </style>
     
-    <style name="Theme.Tekisuto.AppBarOverlay" parent="ThemeOverlay.MaterialComponents.Dark.ActionBar">
-    </style>
 
-    <style name="Theme.Tekisuto.PopupOverlay" parent="ThemeOverlay.MaterialComponents.Light" />
 
     <!-- OCR Popup Card style -->
     <style name="Widget.Tekisuto.OcrPopupCard" parent="Widget.MaterialComponents.CardView">
@@ -36,19 +33,8 @@
     </style>
     
     <!-- Card style -->
-    <style name="Widget.Tekisuto.CardView" parent="Widget.MaterialComponents.CardView">
-        <item name="cardElevation">2dp</item>
-        <item name="cardCornerRadius">8dp</item>
-    </style>
     
     <!-- Base UCrop theme for all Android versions -->
-    <style name="Theme.UCrop" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowContentOverlay">@null</item>
-    </style>
     
     <!-- Legacy full-screen theme (kept for compatibility) -->
-    <style name="Theme.CustomFullScreen" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowFullscreen">true</item>
-        <item name="android:windowContentOverlay">@null</item>
-    </style>
 </resources>

@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Window changes tell the service which app is in front (for the whitelist).
+  Key filtering lets Back close the translation overlay.
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeAllMask"
-    android:accessibilityFlags="flagDefault|flagIncludeNotImportantViews|flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows"
+    android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackVisual"
-    android:notificationTimeout="100"
-    android:canRetrieveWindowContent="true"
+    android:accessibilityFlags="flagDefault|flagRequestFilterKeyEvents"
     android:canRequestFilterKeyEvents="true"
     android:canTakeScreenshot="true"
-    android:canPerformGestures="true"
     android:description="@string/accessibility_service_description"
+    android:notificationTimeout="100"
     android:summary="@string/accessibility_service_summary" />

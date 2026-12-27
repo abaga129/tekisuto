@@ -1,0 +1,86 @@
+# Architecture
+
+Tekisuto is a single-module Android app (Kotlin, Views, Hilt, Room, coroutines and Flow).
+Screens are thin: each has a `@HiltViewModel` that exposes one `StateFlow` of UI state and, where
+needed, a `Channel` of one-off events. All app logic lives in injected `@Singleton` classes.
+
+```
+com.abaga129.tekisuto
+├── TekisutoApplication      @HiltAndroidApp
+├── di/                      Hilt module: database, DAOs, application CoroutineScope
+├── data/
+│   ├── db/                  Room database, entities, DAOs, migrations
+│   ├── prefs/AppSettings    app-wide settings (current profile id, floating button, whitelist)
+│   └── repository/          the only classes screens and services use to read or write data
+├── ocr/                     OcrService → OcrEngine (ML Kit, Tesseract) → OcrResult with boxes
+├── translation/             TextTranslator (ML Kit on-device), ScreenTranslator (OCR + translate)
+├── dictionary/              DictionaryLookup (search + frequency/pitch/Anki status),
+│   └── yomitan/             DictionaryImporter, Yomitan archive reader and row parsers
+├── text/                    language model, word segmentation, pitch accent, normalization
+├── anki/                    AnkiRepository (AnkiDroid API), ExportToAnki, .apkg importer
+├── speech/                  Azure text-to-speech and voice list
+├── service/                 the accessibility service, floating button/menu, capture
+│   └── overlay/             Lens-style translation overlay
+└── ui/                      one package per screen (Activity + ViewModel), plus shared bits
+```
+
+## Settings and profiles
+
+A **profile** (`ProfileEntity`) holds every per-language setting: OCR backend and language,
+translation target, audio, Azure key and voice, and the AnkiDroid deck and field mapping. The
+**active profile** is the single source of truth. Read it from
+`ProfileRepository.activeProfile` (a `StateFlow`) or `requireActive()`; write it with
+`updateActive { it.copy(...) }`.
+
+Nothing copies profile values into SharedPreferences. The settings screen edits the profile
+directly through `ProfilePreferenceDataStore`. Only app-wide settings that don't belong to a
+profile live in `AppSettings`: the current profile id, the floating button position and
+visibility, and the app whitelist. Pitch-accent export options are also app-wide.
+
+## OCR
+
+`OcrService.recognize(bitmap)` picks the engine and language from the active profile and returns
+an `OcrResult`: blocks of lines, each with a bounding `Box` in image pixels. Engines only report
+geometry. `OcrLayout` (pure Kotlin, unit tested) decides reading order, including vertical
+Japanese and Chinese, which reads in columns from right to left.
+
+## Screen translation (the overlay)
+
+1. Double-tap the floating button or pick *Translate Screen* from its menu.
+2. `AccessibilityOcrService` hides its own windows and captures the screen with
+   `takeScreenshot()` (`ScreenCapture`).
+3. `TranslationOverlay` shows a full-screen accessibility window with the frozen screenshot
+   right away, so the content can't scroll out from under the translation.
+4. `ScreenTranslator.translate(bitmap)` is a Flow. It emits the OCR result first, then once
+   more as each block's translation arrives, and the overlay redraws each time.
+5. `TranslationOverlayView` paints each block's translation over the original. It fills the
+   block with the median colour of the block's border (usually the page or speech bubble) and
+   picks a text colour for contrast. Text is sized to fit the box.
+6. Tap a block for its original and translated text, *Copy*, or *Look up words*. *Look up
+   words* saves the screenshot and opens `LookupActivity` with that block's text. Back or ✕
+   closes the overlay.
+
+## Floating button visibility
+
+The service combines four flows: the "visible" setting, the whitelist, the app in front, and
+whether it's busy capturing or showing the overlay. Their result decides whether the button
+shows. Other screens never talk to the service directly: they change `AppSettings`, and the
+service reacts. `ServiceState.isConnected` tells the main screen whether the service is running.
+
+## Dictionaries
+
+`DictionaryImporter` streams Yomitan archives with Moshi's `JsonReader`, so large banks never
+load into memory at once. `YomitanRows` parses rows in the Yomitan format 3 layout.
+`DictionaryLookup` searches the profile's dictionaries and returns `DictionaryMatch` items that
+already include frequency, pitch accent and "already in Anki" status, so adapters never query
+the database.
+
+## Building and testing
+
+- `./gradlew assembleDebug` builds the app. Gradle 9.9 needs JDK 17 or newer; the JDK bundled
+  with Android Studio works.
+- `./gradlew testDebugUnitTest` runs the JVM tests: Yomitan parsing, OCR layout, word
+  segmentation and pitch accent.
+- The database schema is exported to `app/schemas/`. Any entity change needs a new `Migration`
+  in `data/db/Migrations.kt` and a version bump. Only versions 1 and 2 fall back to a
+  destructive migration.

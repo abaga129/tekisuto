@@ -2,238 +2,129 @@ package com.abaga129.tekisuto.ui.profile
 
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.ImageButton
 import android.widget.PopupMenu
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.ViewModelProvider
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.abaga129.tekisuto.R
-import com.abaga129.tekisuto.database.ProfileEntity
-import com.abaga129.tekisuto.ui.BaseEdgeToEdgeActivity
-import com.abaga129.tekisuto.viewmodel.ProfileViewModel
-import com.google.android.material.chip.Chip
-import java.text.SimpleDateFormat
-import java.util.Locale
+import com.abaga129.tekisuto.data.db.entity.ProfileEntity
+import com.abaga129.tekisuto.databinding.ActivityProfileManagerBinding
+import com.abaga129.tekisuto.databinding.DialogProfileEditBinding
+import com.abaga129.tekisuto.databinding.ItemProfileBinding
+import com.abaga129.tekisuto.ui.BaseActivity
+import dagger.hilt.android.AndroidEntryPoint
+import java.text.DateFormat
 
-class ProfileManagerActivity : BaseEdgeToEdgeActivity() {
+/** Lists profiles. Tap one to make it active; the menu renames or deletes. */
+@AndroidEntryPoint
+class ProfileManagerActivity : BaseActivity() {
 
-    private lateinit var viewModel: ProfileViewModel
-    private lateinit var recyclerView: RecyclerView
-    private lateinit var noProfilesText: TextView
-    private lateinit var addProfileButton: Button
-    private lateinit var adapter: ProfileAdapter
+    private val viewModel: ProfileManagerViewModel by viewModels()
+    private val adapter = ProfileAdapter()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_profile_manager)
-        
-        // Apply insets to the root view to avoid status bar overlap
-        applyInsetsToView(android.R.id.content)
-        
-        // Setup action bar
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
-            title = getString(R.string.profile_manager_title)
-        }
-        
-        // Initialize ViewModel
-        viewModel = ViewModelProvider(this).get(ProfileViewModel::class.java)
-        
-        // Initialize UI components
-        recyclerView = findViewById(R.id.profile_recycler_view)
-        noProfilesText = findViewById(R.id.no_profiles_text)
-        addProfileButton = findViewById(R.id.add_profile_button)
-        
-        // Setup RecyclerView
-        adapter = ProfileAdapter()
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        recyclerView.adapter = adapter
-        
-        // Observe profiles
-        viewModel.profiles.observe(this) { profiles ->
-            if (profiles.isEmpty()) {
-                noProfilesText.visibility = View.VISIBLE
-                recyclerView.visibility = View.GONE
-            } else {
-                noProfilesText.visibility = View.GONE
-                recyclerView.visibility = View.VISIBLE
-                adapter.submitList(profiles)
-            }
-        }
-        
-        // Setup add profile button
-        addProfileButton.setOnClickListener {
-            showProfileDialog()
-        }
-        
-        // Load profiles
-        viewModel.loadProfiles()
-    }
-    
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            android.R.id.home -> {
-                onBackPressed()
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
+        val binding = ActivityProfileManagerBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        padForSystemBars()
+        showUpButton(getString(R.string.profile_manager_title))
+
+        binding.profileRecyclerView.layoutManager = LinearLayoutManager(this)
+        binding.profileRecyclerView.adapter = adapter
+        binding.addProfileButton.setOnClickListener { showEditDialog(null) }
+
+        viewModel.state.collectWhileStarted { state ->
+            adapter.activeId = state.activeId
+            adapter.submitList(state.profiles)
+            binding.noProfilesText.isVisible = state.profiles.isEmpty()
         }
     }
-    
-    private fun showProfileDialog(profile: ProfileEntity? = null) {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_profile_edit, null)
-        val dialogTitle = dialogView.findViewById<TextView>(R.id.dialog_title)
-        val profileNameInput = dialogView.findViewById<EditText>(R.id.profile_name_input)
-        val defaultCheckBox = dialogView.findViewById<CheckBox>(R.id.default_profile_checkbox)
-        val cancelButton = dialogView.findViewById<Button>(R.id.cancel_button)
-        val saveButton = dialogView.findViewById<Button>(R.id.save_button)
-        
-        // Set dialog title based on whether it's an edit or create operation
-        dialogTitle.setText(if (profile == null) R.string.add_profile else R.string.edit_profile)
-        
-        // Populate fields if editing
-        if (profile != null) {
-            profileNameInput.setText(profile.name)
-            defaultCheckBox.isChecked = profile.isDefault
-        }
-        
-        val dialog = AlertDialog.Builder(this)
-            .setView(dialogView)
-            .create()
-        
-        cancelButton.setOnClickListener {
-            dialog.dismiss()
-        }
-        
-        saveButton.setOnClickListener {
-            val name = profileNameInput.text.toString().trim()
+
+    private fun showEditDialog(profile: ProfileEntity?) {
+        val dialog = DialogProfileEditBinding.inflate(layoutInflater)
+        dialog.dialogTitle.setText(if (profile == null) R.string.add_profile else R.string.edit_profile)
+        dialog.profileNameInput.setText(profile?.name)
+        dialog.defaultProfileCheckbox.isVisible = profile == null
+        dialog.defaultProfileCheckbox.setText(R.string.switch_to_new_profile)
+
+        val alert = AlertDialog.Builder(this).setView(dialog.root).create()
+        dialog.cancelButton.setOnClickListener { alert.dismiss() }
+        dialog.saveButton.setOnClickListener {
+            val name = dialog.profileNameInput.text?.toString()?.trim().orEmpty()
             if (name.isEmpty()) {
-                profileNameInput.error = getString(R.string.profile_name_hint)
+                dialog.profileNameLayout.error = getString(R.string.profile_name_hint)
                 return@setOnClickListener
             }
-            
-            if (profile == null) {
-                // Create new profile
-                val newProfile = ProfileEntity(
-                    name = name,
-                    isDefault = defaultCheckBox.isChecked
-                )
-                viewModel.createProfile(newProfile)
-                Toast.makeText(this, R.string.profile_created, Toast.LENGTH_SHORT).show()
-            } else {
-                // Update existing profile
-                val updatedProfile = profile.copy(
-                    name = name,
-                    isDefault = defaultCheckBox.isChecked
-                )
-                viewModel.updateProfile(updatedProfile)
-                Toast.makeText(this, R.string.profile_updated, Toast.LENGTH_SHORT).show()
-            }
-            
-            dialog.dismiss()
+            if (profile == null) viewModel.create(name, dialog.defaultProfileCheckbox.isChecked) else viewModel.rename(profile, name)
+            alert.dismiss()
         }
-        
-        dialog.show()
+        alert.show()
     }
-    
-    private fun confirmDeleteProfile(profile: ProfileEntity) {
+
+    private fun showOptions(anchor: View, profile: ProfileEntity) {
+        PopupMenu(this, anchor).apply {
+            menuInflater.inflate(R.menu.profile_menu, menu)
+            menu.findItem(R.id.action_set_default).isVisible = false
+            menu.findItem(R.id.action_delete).isVisible = adapter.itemCount > 1
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    R.id.action_edit -> showEditDialog(profile)
+                    R.id.action_delete -> confirmDelete(profile)
+                }
+                true
+            }
+        }.show()
+    }
+
+    private fun confirmDelete(profile: ProfileEntity) {
         AlertDialog.Builder(this)
             .setTitle(R.string.delete_profile)
             .setMessage(R.string.delete_profile_confirm)
-            .setPositiveButton(R.string.delete_profile) { _, _ ->
-                viewModel.deleteProfile(profile)
-                Toast.makeText(this, R.string.profile_deleted, Toast.LENGTH_SHORT).show()
-            }
+            .setPositiveButton(R.string.delete_profile) { _, _ -> viewModel.delete(profile) }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
-    
-    private fun showProfileOptions(view: View, profile: ProfileEntity) {
-        val popup = PopupMenu(this, view)
-        popup.menuInflater.inflate(R.menu.profile_menu, popup.menu)
-        
-        // Hide "Set as Default" option if already default
-        if (profile.isDefault) {
-            popup.menu.findItem(R.id.action_set_default).isVisible = false
-        }
-        
-        popup.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.action_edit -> {
-                    showProfileDialog(profile)
-                    true
+
+    private inner class ProfileAdapter : ListAdapter<ProfileEntity, ProfileAdapter.Holder>(Diff) {
+        var activeId: Long? = null
+            set(value) {
+                if (field != value) {
+                    field = value
+                    notifyItemRangeChanged(0, itemCount)
                 }
-                R.id.action_delete -> {
-                    confirmDeleteProfile(profile)
-                    true
-                }
-                R.id.action_set_default -> {
-                    viewModel.setAsDefault(profile)
-                    Toast.makeText(this, getString(R.string.profile_switched, profile.name), Toast.LENGTH_SHORT).show()
-                    true
-                }
-                else -> false
             }
-        }
-        
-        popup.show()
-    }
-    
-    inner class ProfileAdapter : RecyclerView.Adapter<ProfileAdapter.ProfileViewHolder>() {
-        
-        private var profiles = emptyList<ProfileEntity>()
-        
-        fun submitList(newProfiles: List<ProfileEntity>) {
-            profiles = newProfiles
-            notifyDataSetChanged()
-        }
-        
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProfileViewHolder {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_profile, parent, false)
-            return ProfileViewHolder(view)
-        }
-        
-        override fun onBindViewHolder(holder: ProfileViewHolder, position: Int) {
-            holder.bind(profiles[position])
-        }
-        
-        override fun getItemCount(): Int = profiles.size
-        
-        inner class ProfileViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-            private val nameText: TextView = itemView.findViewById(R.id.profile_name_text)
-            private val dateText: TextView = itemView.findViewById(R.id.profile_date_text)
-            private val defaultChip: Chip = itemView.findViewById(R.id.profile_default_chip)
-            private val optionsButton: ImageButton = itemView.findViewById(R.id.profile_options_button)
-            
-            private val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-            
+
+        private val dateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            Holder(ItemProfileBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+        override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+        inner class Holder(private val binding: ItemProfileBinding) : RecyclerView.ViewHolder(binding.root) {
             fun bind(profile: ProfileEntity) {
-                nameText.text = profile.name
-                dateText.text = dateFormat.format(profile.createdDate)
-                
-                defaultChip.visibility = if (profile.isDefault) View.VISIBLE else View.GONE
-                
-                itemView.setOnClickListener {
-                    viewModel.setAsDefault(profile)
-                    Toast.makeText(itemView.context, 
-                        itemView.context.getString(R.string.profile_switched, profile.name), 
-                        Toast.LENGTH_SHORT).show()
+                binding.profileNameText.text = profile.name
+                binding.profileDateText.text = dateFormat.format(profile.createdDate)
+                binding.profileDefaultChip.isVisible = profile.id == activeId
+                binding.profileDefaultChip.setText(R.string.active_profile)
+                binding.root.setOnClickListener {
+                    viewModel.activate(profile)
+                    Toast.makeText(this@ProfileManagerActivity, getString(R.string.profile_switched, profile.name), Toast.LENGTH_SHORT).show()
                 }
-                
-                optionsButton.setOnClickListener {
-                    showProfileOptions(it, profile)
-                }
+                binding.profileOptionsButton.setOnClickListener { showOptions(it, profile) }
             }
         }
+    }
+
+    private object Diff : DiffUtil.ItemCallback<ProfileEntity>() {
+        override fun areItemsTheSame(oldItem: ProfileEntity, newItem: ProfileEntity) = oldItem.id == newItem.id
+        override fun areContentsTheSame(oldItem: ProfileEntity, newItem: ProfileEntity) = oldItem == newItem
     }
 }

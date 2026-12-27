@@ -1,18 +1,15 @@
 package com.abaga129.tekisuto.util
 
 import android.content.Context
+import com.abaga129.tekisuto.text.PitchAccent
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.preference.PreferenceManager
 
 /**
  * Enhanced pitch accent export utility for AnkiDroid integration
  * Provides multiple export formats including plain text, HTML, and visual representations
  */
-class PitchAccentExportHelper {
-    
-    companion object {
-        private const val TAG = "PitchAccentExport"
+object PitchAccentExportHelper {
         private const val PREF_PITCH_EXPORT_FORMAT = "pitch_export_format"
         private const val PREF_INCLUDE_PATTERN_TYPE = "pitch_include_pattern_type"
         private const val PREF_INCLUDE_VISUAL_GRAPH = "pitch_include_visual_graph"
@@ -47,7 +44,6 @@ class PitchAccentExportHelper {
             pitchAccent: String
         ): String? {
             if (reading.isEmpty() || pitchAccent.isEmpty()) {
-                Log.d(TAG, "Empty reading or pitch accent data")
                 return null
             }
             
@@ -58,7 +54,6 @@ class PitchAccentExportHelper {
             val format = try {
                 ExportFormat.valueOf(formatName)
             } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "Invalid export format: $formatName, using HTML_FORMATTED")
                 ExportFormat.HTML_FORMATTED
             }
             
@@ -78,8 +73,9 @@ class PitchAccentExportHelper {
          * Generate plain text format: "平板型 [0] (かれー)"
          */
         private fun generatePlainText(reading: String, pitchAccent: String, includePatternType: Boolean, includeReading: Boolean): String {
-            val pitchPosition = parsePitchPosition(pitchAccent)
-            val morae = convertToMorae(reading)
+            val accent = PitchAccent.parse(reading, pitchAccent) ?: return ""
+            val pitchPosition = accent.downstep
+            val morae = accent.morae
             val patternType = if (includePatternType) {
                 getPatternTypeName(pitchPosition, morae.size)
             } else null
@@ -100,8 +96,9 @@ class PitchAccentExportHelper {
          * Generate HTML formatted version with dark mode compatible styling (always enabled)
          */
         private fun generateHtmlFormatted(reading: String, pitchAccent: String, includePatternType: Boolean, includeReading: Boolean): String {
-            val pitchPosition = parsePitchPosition(pitchAccent)
-            val morae = convertToMorae(reading)
+            val accent = PitchAccent.parse(reading, pitchAccent) ?: return ""
+            val pitchPosition = accent.downstep
+            val morae = accent.morae
             val patternType = if (includePatternType) {
                 getPatternTypeName(pitchPosition, morae.size)
             } else null
@@ -188,8 +185,9 @@ class PitchAccentExportHelper {
             includePatternType: Boolean,
             includeReading: Boolean
         ): String {
-            val pitchPosition = parsePitchPosition(pitchAccent)
-            val morae = convertToMorae(reading)
+            val accent = PitchAccent.parse(reading, pitchAccent) ?: return ""
+            val pitchPosition = accent.downstep
+            val morae = accent.morae
             
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
             val graphStyleName = prefs.getString(PREF_GRAPH_STYLE, GraphStyle.DOTS_AND_LINES.name) 
@@ -286,8 +284,9 @@ class PitchAccentExportHelper {
          * Generate Yomichan-style format
          */
         private fun generateYomichanStyle(reading: String, pitchAccent: String): String {
-            val pitchPosition = parsePitchPosition(pitchAccent)
-            val morae = convertToMorae(reading)
+            val accent = PitchAccent.parse(reading, pitchAccent) ?: return ""
+            val pitchPosition = accent.downstep
+            val morae = accent.morae
             val visualReading = generateVisualReadingDarkMode(morae, pitchPosition)
             
             return buildString {
@@ -467,81 +466,9 @@ class PitchAccentExportHelper {
             }
         }
         
-        /**
-         * Parse pitch position from various formats
-         */
-        private fun parsePitchPosition(pitchAccent: String): Int {
-            return when {
-                pitchAccent.matches(Regex("^\\d+$")) -> pitchAccent.toIntOrNull() ?: 0
-                pitchAccent.contains("↓") -> {
-                    val beforeDrop = pitchAccent.substringBefore("↓")
-                    convertToMorae(beforeDrop).size
-                }
-                else -> {
-                    Log.w(TAG, "Unknown pitch accent format: $pitchAccent")
-                    0
-                }
-            }
-        }
-        
-        /**
-         * Get pattern type name in Japanese
-         */
-        private fun getPatternTypeName(pitchPosition: Int, moraeCount: Int): String {
-            return when (pitchPosition) {
-                0 -> "平板型"        // Heiban (flat)
-                1 -> "頭高型"        // Atamadaka (initial high)
-                moraeCount -> "尾高型" // Odaka (final high)
-                else -> "中高型"     // Nakadaka (middle high)
-            }
-        }
-        
-        /**
-         * Convert Japanese text to mora units
-         */
-        private fun convertToMorae(text: String): List<String> {
-            val morae = mutableListOf<String>()
-            var i = 0
-            
-            while (i < text.length) {
-                if (i + 1 < text.length) {
-                    val nextChar = text[i + 1]
-                    if (isSmallKana(nextChar)) {
-                        morae.add(text.substring(i, i + 2))
-                        i += 2
-                        continue
-                    }
-                }
-                morae.add(text[i].toString())
-                i++
-            }
-            
-            return morae
-        }
-        
-        /**
-         * Check if character is small kana
-         */
-        private fun isSmallKana(char: Char): Boolean {
-            return char in setOf('ゃ', 'ゅ', 'ょ', 'っ', 'ャ', 'ュ', 'ョ', 'ッ', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'ァ', 'ィ', 'ゥ', 'ェ', 'ォ')
-        }
-        
-        /**
-         * Calculate pitch levels for visual display
-         */
-        private fun calculatePitchLevels(moraeCount: Int, pitchPosition: Int): List<Boolean> {
-            val levels = mutableListOf<Boolean>()
-            
-            for (i in 0 until moraeCount) {
-                when {
-                    pitchPosition == 0 -> levels.add(i > 0)  // Heiban: low first, then high
-                    pitchPosition == 1 -> levels.add(i == 0) // Atamadaka: high first, then low
-                    i < pitchPosition -> levels.add(i > 0)   // Before drop: low first, then high
-                    else -> levels.add(false)                // After drop: low
-                }
-            }
-            
-            return levels
-        }
+        private fun getPatternTypeName(pitchPosition: Int, moraeCount: Int): String =
+            PitchAccent(List(moraeCount) { "" }, pitchPosition).pattern.japanese
+
+        private fun calculatePitchLevels(moraeCount: Int, pitchPosition: Int): List<Boolean> =
+            PitchAccent(List(moraeCount) { "" }, pitchPosition).levels
     }
-}

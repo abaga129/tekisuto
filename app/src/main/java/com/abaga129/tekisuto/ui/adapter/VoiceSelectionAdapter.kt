@@ -6,7 +6,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.abaga129.tekisuto.R
-import com.abaga129.tekisuto.util.AzureVoiceInfo
+import com.abaga129.tekisuto.speech.AzureVoiceInfo
 
 /**
  * RecyclerView adapter for displaying and selecting Azure voices
@@ -36,7 +36,7 @@ class VoiceSelectionAdapter(
 
         init {
             itemView.setOnClickListener {
-                val position = adapterPosition
+                val position = bindingAdapterPosition
                 if (position != RecyclerView.NO_POSITION) {
                     val item = filteredItems[position]
                     if (item is AzureVoiceInfo) {
