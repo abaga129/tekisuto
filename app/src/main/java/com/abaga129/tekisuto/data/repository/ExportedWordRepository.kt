@@ -28,6 +28,13 @@ class ExportedWordRepository @Inject constructor(
 
     suspend fun isExported(word: String): Boolean = dao.isExported(normalize(word))
 
+    /** The [words] that have been exported, normalized (trimmed and lowercase). */
+    suspend fun exportedAmong(words: Collection<String>): Set<String> {
+        val normalized = words.map(::normalize).distinct()
+        if (normalized.isEmpty()) return emptySet()
+        return dao.findExported(normalized).mapTo(HashSet(), ::normalize)
+    }
+
     suspend fun getAll(): List<ExportedWordEntity> = dao.getAll()
 
     private fun normalize(word: String) = word.trim().lowercase()

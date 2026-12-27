@@ -13,12 +13,14 @@ interface WordPitchAccentDao {
 
     /** Prefers a row matching both word and reading, then either one. */
     @Query(
-        "SELECT * FROM word_pitch_accents " +
-            "WHERE LOWER(word) = LOWER(:word) OR LOWER(reading) = LOWER(:reading) " +
-            "ORDER BY (LOWER(word) = LOWER(:word) AND LOWER(reading) = LOWER(:reading)) DESC, " +
-            "dictionaryId LIMIT 1",
+        "SELECT * FROM word_pitch_accents WHERE word = :word OR reading = :reading " +
+            "ORDER BY (word = :word AND reading = :reading) DESC, (word = :word) DESC, dictionaryId LIMIT 1",
     )
     suspend fun find(word: String, reading: String): WordPitchAccentEntity?
+
+    /** Every pitch accent row for any of [words] or [readings] (word and reading are NOCASE). */
+    @Query("SELECT * FROM word_pitch_accents WHERE word IN (:words) OR reading IN (:readings)")
+    suspend fun findAll(words: List<String>, readings: List<String>): List<WordPitchAccentEntity>
 
     @Query("SELECT COUNT(*) FROM word_pitch_accents WHERE dictionaryId = :dictionaryId")
     suspend fun countInDictionary(dictionaryId: Long): Int

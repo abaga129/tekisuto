@@ -7,9 +7,6 @@ import com.abaga129.tekisuto.data.repository.ExportedWordRepository
 import com.abaga129.tekisuto.data.repository.PitchAccentRepository
 import com.abaga129.tekisuto.data.repository.WordFrequencyRepository
 import com.abaga129.tekisuto.text.LanguageDetector
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,8 +31,8 @@ class DictionaryLookup @Inject constructor(
     private val exportedWords: ExportedWordRepository,
     private val languageDetector: LanguageDetector,
 ) {
-    suspend fun search(query: String, profileId: Long?, fast: Boolean = false): List<DictionaryMatch> =
-        enrich(dictionaries.search(query, profileId, fast))
+    suspend fun search(query: String, profileId: Long?): List<DictionaryMatch> =
+        enrich(dictionaries.search(query, profileId))
 
     suspend fun recent(limit: Int, profileId: Long?): List<DictionaryMatch> {
         val dictionaryIds = profileId?.let { id -> dictionaries.dictionariesForProfile(id).map { it.id } }
@@ -43,26 +40,58 @@ class DictionaryLookup @Inject constructor(
     }
 
     /** Recomputes [DictionaryMatch.isExported], for after an Anki export. */
-    suspend fun refreshExported(matches: List<DictionaryMatch>): List<DictionaryMatch> =
-        matches.map { it.copy(isExported = exportedWords.isExported(it.entry.term)) }
+    suspend fun refreshExported(matches: List<DictionaryMatch>): List<DictionaryMatch> {
+        val exported = exportedWords.exportedAmong(matches.map { it.entry.term })
+        return matches.map { it.copy(isExported = it.entry.term.trim().lowercase() in exported) }
+    }
 
-    suspend fun enrich(entries: List<DictionaryEntryEntity>): List<DictionaryMatch> = coroutineScope {
-        if (entries.isEmpty()) return@coroutineScope emptyList()
-        val titles = dictionaries.getAllDictionaries().associate { it.id to it.title }
+    /**
+     * Attaches frequency, pitch accent and Anki status to [entries]. Fetches the rows for all
+     * entries in three queries, then picks each entry's best match: word and reading, then
+     * word, then reading; ties go to the higher-priority dictionary.
+     */
+    suspend fun enrich(entries: List<DictionaryEntryEntity>): List<DictionaryMatch> {
+        if (entries.isEmpty()) return emptyList()
+        val metadata = dictionaries.getAllDictionaries().associateBy { it.id }
+        val words = entries.map { it.term }.distinct()
+        val readings = entries.map { it.reading }.filter { it.isNotEmpty() }.distinct()
+        val frequencyRows = frequencies.findAll(words, readings)
+        val pitchRows = pitchAccents.findAll(words, readings)
+        val exported = exportedWords.exportedAmong(words)
+        val byDictionary = compareByDescending<Long> { metadata[it]?.priority ?: 0 }.thenBy { it }
 
-        entries.map { entry ->
-            async {
-                val frequency = frequencies.find(entry.term, entry.reading)
-                DictionaryMatch(
-                    entry = entry,
-                    frequency = frequency,
-                    frequencySource = frequency?.let { titles[it.dictionaryId] },
-                    pitchAccent = entry.reading.takeIf { it.isNotEmpty() }
-                        ?.let { pitchAccents.find(entry.term, it)?.pitchAccent },
-                    isExported = exportedWords.isExported(entry.term),
-                    language = languageDetector.detectQuick(entry.term + " " + entry.reading),
-                )
+        return entries.map { entry ->
+            val frequency = frequencyRows.bestFor(entry, byDictionary, { it.word }, { it.reading }, { it.dictionaryId })
+            DictionaryMatch(
+                entry = entry,
+                frequency = frequency,
+                frequencySource = frequency?.let { metadata[it.dictionaryId]?.title },
+                pitchAccent = pitchRows.takeIf { entry.reading.isNotEmpty() }
+                    ?.bestFor(entry, byDictionary, { it.word }, { it.reading }, { it.dictionaryId })?.pitchAccent,
+                isExported = entry.term.trim().lowercase() in exported,
+                language = languageDetector.detectQuick(entry.term + " " + entry.reading),
+            )
+        }
+    }
+
+    /** The row that best matches [entry], or null if none matches its term or reading. */
+    private fun <T> List<T>.bestFor(
+        entry: DictionaryEntryEntity,
+        byDictionary: Comparator<Long>,
+        word: (T) -> String,
+        reading: (T) -> String?,
+        dictionaryId: (T) -> Long,
+    ): T? {
+        fun rank(row: T): Int {
+            val sameWord = word(row).equals(entry.term, ignoreCase = true)
+            val sameReading = entry.reading.isNotEmpty() && reading(row)?.equals(entry.reading, ignoreCase = true) == true
+            return when {
+                sameWord && sameReading -> 0
+                sameWord -> 1
+                sameReading -> 2
+                else -> 3
             }
-        }.awaitAll()
+        }
+        return filter { rank(it) < 3 }.minWithOrNull(compareBy<T> { rank(it) }.thenBy(byDictionary) { dictionaryId(it) })
     }
 }

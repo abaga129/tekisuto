@@ -14,6 +14,7 @@ import com.abaga129.tekisuto.data.db.dao.ProfileDictionaryDao
 import com.abaga129.tekisuto.data.db.dao.WordFrequencyDao
 import com.abaga129.tekisuto.data.db.dao.WordPitchAccentDao
 import com.abaga129.tekisuto.data.db.entity.DictionaryEntryEntity
+import com.abaga129.tekisuto.data.db.entity.DictionaryEntryFts
 import com.abaga129.tekisuto.data.db.entity.DictionaryMetadataEntity
 import com.abaga129.tekisuto.data.db.entity.ExportedWordEntity
 import com.abaga129.tekisuto.data.db.entity.ProfileDictionaryEntity
@@ -24,6 +25,7 @@ import com.abaga129.tekisuto.data.db.entity.WordPitchAccentEntity
 @Database(
     entities = [
         DictionaryEntryEntity::class,
+        DictionaryEntryFts::class,
         DictionaryMetadataEntity::class,
         ExportedWordEntity::class,
         ProfileEntity::class,
@@ -31,7 +33,7 @@ import com.abaga129.tekisuto.data.db.entity.WordPitchAccentEntity
         WordFrequencyEntity::class,
         WordPitchAccentEntity::class,
     ],
-    version = 16,
+    version = 17,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -54,6 +56,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
                     MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
                     MIGRATION_15_16,
+                    MIGRATION_16_17,
                 )
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2)
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)

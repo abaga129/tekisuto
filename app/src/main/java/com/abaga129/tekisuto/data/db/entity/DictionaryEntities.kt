@@ -1,6 +1,9 @@
 package com.abaga129.tekisuto.data.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Fts4
+import androidx.room.FtsOptions
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -39,7 +42,10 @@ data class DictionaryEntryEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val dictionaryId: Long = 0,
+    /** Compared case-insensitively, so lookups use the index without LOWER(). */
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
     val term: String,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
     val reading: String,
     val definition: String,
     val partOfSpeech: String,
@@ -70,7 +76,9 @@ data class WordFrequencyEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val dictionaryId: Long,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
     val word: String,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
     val reading: String? = null,
     /** Numeric rank: lower is more frequent. */
     val frequency: Int,
@@ -95,7 +103,9 @@ data class WordPitchAccentEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val dictionaryId: Long,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
     val word: String,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
     val reading: String,
     /** Downstep position(s), for example "0" or "2,3". */
     val pitchAccent: String,
@@ -106,9 +116,20 @@ data class WordPitchAccentEntity(
 data class ExportedWordEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
     val word: String,
     val dictionaryId: Long,
     val ankiDeckId: Long,
     val ankiNoteId: Long? = null,
     val dateAdded: Date = Date(),
+)
+
+/**
+ * Full-text index over entry definitions, kept in sync with dictionary_entries by Room's
+ * triggers. Lets "cat" find 猫 without scanning every definition.
+ */
+@Fts4(contentEntity = DictionaryEntryEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
+@Entity(tableName = "dictionary_entries_fts")
+data class DictionaryEntryFts(
+    val definition: String,
 )

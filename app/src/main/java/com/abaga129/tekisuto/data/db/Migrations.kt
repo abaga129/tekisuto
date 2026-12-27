@@ -478,3 +478,79 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
         }
     }
 }
+
+/**
+ * Version 16 to 17 makes lookups fast on large dictionaries:
+ * - term, reading and word columns become COLLATE NOCASE, so case-insensitive matches use the
+ *   indexes instead of scanning with LOWER(). SQLite can't change a column's collation, so each
+ *   table is rebuilt and its rows copied (ids are kept).
+ * - A full-text index over definitions (dictionary_entries_fts) for searches such as "cat".
+ */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        rebuild(
+            db,
+            table = "dictionary_entries",
+            createSql = "CREATE TABLE `dictionary_entries_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`dictionaryId` INTEGER NOT NULL, `term` TEXT NOT NULL COLLATE NOCASE, " +
+                "`reading` TEXT NOT NULL COLLATE NOCASE, `definition` TEXT NOT NULL, `partOfSpeech` TEXT NOT NULL, " +
+                "`tags` TEXT NOT NULL, `isHtmlContent` INTEGER NOT NULL, FOREIGN KEY(`dictionaryId`) " +
+                "REFERENCES `dictionary_metadata`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            indices = listOf("dictionaryId", "term", "reading"),
+        )
+        rebuild(
+            db,
+            table = "word_frequencies",
+            createSql = "CREATE TABLE `word_frequencies_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`dictionaryId` INTEGER NOT NULL, `word` TEXT NOT NULL COLLATE NOCASE, `reading` TEXT COLLATE NOCASE, " +
+                "`frequency` INTEGER NOT NULL, `displayValue` TEXT, FOREIGN KEY(`dictionaryId`) " +
+                "REFERENCES `dictionary_metadata`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            indices = listOf("dictionaryId", "word", "reading", "word`, `reading"),
+        )
+        rebuild(
+            db,
+            table = "word_pitch_accents",
+            createSql = "CREATE TABLE `word_pitch_accents_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`dictionaryId` INTEGER NOT NULL, `word` TEXT NOT NULL COLLATE NOCASE, " +
+                "`reading` TEXT NOT NULL COLLATE NOCASE, `pitchAccent` TEXT NOT NULL, FOREIGN KEY(`dictionaryId`) " +
+                "REFERENCES `dictionary_metadata`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            indices = listOf("dictionaryId", "word", "reading"),
+        )
+        rebuild(
+            db,
+            table = "exported_words",
+            createSql = "CREATE TABLE `exported_words_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`word` TEXT NOT NULL COLLATE NOCASE, `dictionaryId` INTEGER NOT NULL, `ankiDeckId` INTEGER NOT NULL, " +
+                "`ankiNoteId` INTEGER, `dateAdded` INTEGER NOT NULL)",
+            indices = listOf("word"),
+        )
+
+        db.execSQL(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS `dictionary_entries_fts` USING FTS4(`definition` TEXT NOT NULL, " +
+                "tokenize=unicode61, content=`dictionary_entries`)",
+        )
+        listOf(
+            "BEFORE UPDATE" to "DELETE FROM `dictionary_entries_fts` WHERE `docid`=OLD.`rowid`;",
+            "BEFORE DELETE" to "DELETE FROM `dictionary_entries_fts` WHERE `docid`=OLD.`rowid`;",
+            "AFTER UPDATE" to "INSERT INTO `dictionary_entries_fts`(`docid`, `definition`) VALUES (NEW.`rowid`, NEW.`definition`);",
+            "AFTER INSERT" to "INSERT INTO `dictionary_entries_fts`(`docid`, `definition`) VALUES (NEW.`rowid`, NEW.`definition`);",
+        ).forEach { (event, action) ->
+            val name = "room_fts_content_sync_dictionary_entries_fts_" + event.replace(' ', '_')
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS $name $event ON `dictionary_entries` BEGIN $action END")
+        }
+        // Index the definitions already in the database.
+        db.execSQL("INSERT INTO `dictionary_entries_fts`(`dictionary_entries_fts`) VALUES('rebuild')")
+    }
+
+    /** Recreates [table] from [createSql] (which names it `<table>_new`), keeping every row. */
+    private fun rebuild(db: SupportSQLiteDatabase, table: String, createSql: String, indices: List<String>) {
+        db.execSQL(createSql)
+        db.execSQL("INSERT INTO `${table}_new` SELECT * FROM `$table`")
+        db.execSQL("DROP TABLE `$table`")
+        db.execSQL("ALTER TABLE `${table}_new` RENAME TO `$table`")
+        indices.forEach { columns ->
+            val name = "index_${table}_" + columns.replace("`, `", "_")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `$name` ON `$table` (`$columns`)")
+        }
+    }
+}

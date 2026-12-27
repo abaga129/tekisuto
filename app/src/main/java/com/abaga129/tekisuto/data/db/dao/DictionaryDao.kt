@@ -7,9 +7,7 @@ import androidx.room.Query
 import com.abaga129.tekisuto.data.db.entity.DictionaryEntryEntity
 
 private const val FROM_ENTRIES =
-    "SELECT e.* FROM dictionary_entries e " +
-        "JOIN dictionary_metadata m ON e.dictionaryId = m.id " +
-        "LEFT JOIN word_frequencies wf ON e.term = wf.word AND e.dictionaryId = wf.dictionaryId "
+    "SELECT e.* FROM dictionary_entries e JOIN dictionary_metadata m ON e.dictionaryId = m.id "
 
 /** Restricts to the profile's dictionaries; a null profile searches everything. */
 private const val IN_PROFILE =
@@ -17,42 +15,49 @@ private const val IN_PROFILE =
         "(SELECT dictionaryId FROM profile_dictionaries WHERE profileId = :profileId)) "
 
 /**
- * Best matches first: exact term, term prefix, exact reading, reading prefix, then anything
- * else. Ties go to shorter terms, then more frequent words, then higher-priority dictionaries.
+ * Order within a tier: shorter terms, then more frequent words (lowest rank in any frequency
+ * dictionary), then higher-priority dictionaries.
  */
-private const val ORDER_BY_RELEVANCE =
-    "ORDER BY CASE " +
-        "WHEN LOWER(e.term) = LOWER(:exact) THEN 0 " +
-        "WHEN LOWER(e.term) LIKE LOWER(:exact) || '%' THEN 1 " +
-        "WHEN LOWER(e.reading) = LOWER(:exact) THEN 2 " +
-        "WHEN LOWER(e.reading) LIKE LOWER(:exact) || '%' THEN 3 " +
-        "ELSE 4 END, " +
-        "LENGTH(e.term), " +
-        "wf.frequency IS NULL, " +
-        "IFNULL(wf.frequency, 999999), " +
-        "m.priority DESC, e.id DESC"
+private const val BY_RELEVANCE =
+    "ORDER BY LENGTH(e.term), " +
+        "IFNULL((SELECT MIN(f.frequency) FROM word_frequencies f WHERE f.word = e.term), 2147483647), " +
+        "m.priority DESC, e.id "
 
+/**
+ * Lookups go in tiers (exact, prefix, definition) so each query can use an index: term and
+ * reading are COLLATE NOCASE columns, so `=` and range comparisons are case-insensitive and
+ * indexed. Never wrap them in LOWER(), which forces a scan of every row.
+ */
 @Dao
 interface DictionaryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entries: List<DictionaryEntryEntity>): List<Long>
 
-    /** Matches [pattern] against term, reading and definition. Slow on large dictionaries. */
+    /** Entries whose term or reading is exactly [query]. */
     @Query(
-        FROM_ENTRIES +
-            "WHERE (LOWER(e.term) LIKE LOWER(:pattern) OR LOWER(e.reading) LIKE LOWER(:pattern) " +
-            "OR LOWER(e.definition) LIKE LOWER(:pattern)) AND " + IN_PROFILE +
-            ORDER_BY_RELEVANCE,
+        FROM_ENTRIES + "WHERE (e.term = :query OR e.reading = :query) AND " + IN_PROFILE +
+            BY_RELEVANCE + "LIMIT :limit",
     )
-    suspend fun search(pattern: String, exact: String, profileId: Long?): List<DictionaryEntryEntity>
+    suspend fun findExact(query: String, profileId: Long?, limit: Int): List<DictionaryEntryEntity>
 
-    /** Matches [pattern] against term and reading only, so the indexes are used. */
+    /** Entries whose term or reading starts with [query]; [upper] is [query] plus the highest code point. */
     @Query(
         FROM_ENTRIES +
-            "WHERE (e.term LIKE :pattern OR e.reading LIKE :pattern) AND " + IN_PROFILE +
-            ORDER_BY_RELEVANCE + " LIMIT 50",
+            "WHERE ((e.term >= :query AND e.term < :upper) OR (e.reading >= :query AND e.reading < :upper)) AND " +
+            IN_PROFILE + BY_RELEVANCE + "LIMIT :limit",
     )
-    suspend fun fastSearch(pattern: String, exact: String, profileId: Long?): List<DictionaryEntryEntity>
+    suspend fun findByPrefix(query: String, upper: String, profileId: Long?, limit: Int): List<DictionaryEntryEntity>
+
+    /**
+     * Entries whose definition matches the full-text [match] expression (such as `"cat*"`).
+     * Shorter definitions first: a word is usually the main meaning of a short entry.
+     */
+    @Query(
+        FROM_ENTRIES +
+            "WHERE e.id IN (SELECT docid FROM dictionary_entries_fts WHERE dictionary_entries_fts MATCH :match) AND " +
+            IN_PROFILE + "ORDER BY LENGTH(e.definition), m.priority DESC, e.id LIMIT :limit",
+    )
+    suspend fun findByDefinition(match: String, profileId: Long?, limit: Int): List<DictionaryEntryEntity>
 
     @Query(
         "SELECT e.* FROM dictionary_entries e WHERE e.term IN (:terms) AND " + IN_PROFILE +

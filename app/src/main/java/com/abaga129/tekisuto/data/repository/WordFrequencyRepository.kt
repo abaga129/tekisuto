@@ -17,6 +17,10 @@ class WordFrequencyRepository @Inject constructor(
         return if (!reading.isNullOrBlank()) dao.findByReading(reading) else null
     }
 
+    /** Every row for any of [words] or [readings], for picking matches for many entries at once. */
+    suspend fun findAll(words: List<String>, readings: List<String>): List<WordFrequencyEntity> =
+        if (words.isEmpty() && readings.isEmpty()) emptyList() else dao.findAll(words, readings)
+
     suspend fun findInDictionary(word: String, dictionaryId: Long): WordFrequencyEntity? =
         dao.findInDictionary(word, dictionaryId)
             ?: normalizeFullWidth(word).takeIf { it != word }?.let { dao.findInDictionary(it, dictionaryId) }

@@ -16,21 +16,25 @@ interface WordFrequencyDao {
 
     @Query(
         "SELECT * FROM word_frequencies " +
-            "WHERE LOWER(word) = LOWER(:word) AND LOWER(reading) = LOWER(:reading) LIMIT 1",
+            "WHERE word = :word AND reading = :reading LIMIT 1",
     )
     suspend fun findByWordAndReading(word: String, reading: String): WordFrequencyEntity?
 
-    @Query("SELECT * FROM word_frequencies WHERE LOWER(word) = LOWER(:word) LIMIT 1")
+    @Query("SELECT * FROM word_frequencies WHERE word = :word LIMIT 1")
     suspend fun findByWord(word: String): WordFrequencyEntity?
 
-    @Query("SELECT * FROM word_frequencies WHERE LOWER(reading) = LOWER(:reading) LIMIT 1")
+    @Query("SELECT * FROM word_frequencies WHERE reading = :reading LIMIT 1")
     suspend fun findByReading(reading: String): WordFrequencyEntity?
 
     @Query(
         "SELECT * FROM word_frequencies " +
-            "WHERE dictionaryId = :dictionaryId AND LOWER(TRIM(word)) = LOWER(TRIM(:word)) LIMIT 1",
+            "WHERE dictionaryId = :dictionaryId AND word = TRIM(:word) LIMIT 1",
     )
     suspend fun findInDictionary(word: String, dictionaryId: Long): WordFrequencyEntity?
+
+    /** Every frequency row for any of [words] or [readings] (word and reading are NOCASE). */
+    @Query("SELECT * FROM word_frequencies WHERE word IN (:words) OR reading IN (:readings)")
+    suspend fun findAll(words: List<String>, readings: List<String>): List<WordFrequencyEntity>
 
     @Query("SELECT COUNT(*) FROM word_frequencies WHERE dictionaryId = :dictionaryId")
     suspend fun countInDictionary(dictionaryId: Long): Int

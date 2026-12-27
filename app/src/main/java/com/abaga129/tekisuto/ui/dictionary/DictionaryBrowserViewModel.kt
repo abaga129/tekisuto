@@ -66,7 +66,7 @@ class DictionaryBrowserViewModel @Inject constructor(
                     lookup.recent(RECENT_LIMIT, profile.id)
                 } else {
                     // Short queries are probably still being typed: use the fast, indexed search.
-                    lookup.search(q, profile.id, fast = q.length <= 3)
+                    lookup.search(q, profile.id)
                 }
                 val entryCount = dictionaries.dictionariesForProfile(profile.id).sumOf { dictionaries.entryCount(it.id) }
                 emit(BrowserState(matches, false, q, entryCount, frequencies.count(), profile.enableAudio))

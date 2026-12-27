@@ -67,22 +67,22 @@ class DictionaryRepository @Inject constructor(
      * @param profileId limit to this profile's dictionaries, or null for all
      * @param fast search term and reading only (indexed, max 50); otherwise definitions too
      */
-    suspend fun search(
-        query: String,
-        profileId: Long? = null,
-        fast: Boolean = false,
-    ): List<DictionaryEntryEntity> {
+    /**
+     * Looks [query] up by term and reading (exact matches, then prefixes), then by words in the
+     * definitions, and returns at most [limit] entries, best first.
+     */
+    suspend fun search(query: String, profileId: Long? = null, limit: Int = SEARCH_LIMIT): List<DictionaryEntryEntity> {
         val exact = query.trim()
         if (exact.isEmpty()) return emptyList()
-        val pattern = "%$exact%"
-        return if (fast) {
-            entryDao.fastSearch(pattern, exact, profileId)
-        } else {
-            entryDao.search(pattern, exact, profileId)
-        }
+        val found = LinkedHashMap<Long, DictionaryEntryEntity>()
+        fun add(entries: List<DictionaryEntryEntity>) = entries.forEach { found.putIfAbsent(it.id, it) }
+
+        add(entryDao.findExact(exact, profileId, limit))
+        if (found.size < limit) add(entryDao.findByPrefix(exact, exact + MAX_CODE_POINT, profileId, limit))
+        if (found.size < limit) definitionMatch(exact)?.let { add(entryDao.findByDefinition(it, profileId, limit)) }
+        return found.values.take(limit)
     }
 
-    /** Exact-term lookup for many terms at once (at most 100 terms and 100 results). */
     suspend fun findExactTerms(terms: List<String>, profileId: Long? = null): List<DictionaryEntryEntity> =
         if (terms.isEmpty()) emptyList() else entryDao.findByExactTerms(terms.take(100), profileId)
 
@@ -113,4 +113,21 @@ class DictionaryRepository @Inject constructor(
 
     suspend fun isInProfile(profileId: Long, dictionaryId: Long): Boolean =
         profileDictionaryDao.contains(profileId, dictionaryId)
+}
+
+/** Most results a search returns. */
+const val SEARCH_LIMIT = 100
+
+/** U+10FFFF, the highest code point: `query + this` is above every string starting with query. */
+private const val MAX_CODE_POINT = "\uDBFF\uDFFF"
+
+/**
+ * A full-text expression that matches definitions containing words starting with each word of
+ * [query], or null when the query has no words to match (or is a single letter, which would
+ * match most definitions).
+ */
+internal fun definitionMatch(query: String): String? {
+    val words = query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    if (words.isEmpty() || words.sumOf { it.length } < 2) return null
+    return words.joinToString(" ") { "\"$it*\"" }
 }

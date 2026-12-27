@@ -102,6 +102,12 @@ room {
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
+    constraints {
+        // Room's migration test helper needs a newer kotlinx-serialization than Room pulls in,
+        // and the test APK must use the app's version.
+        implementation(libs.kotlinx.serialization.core)
+    }
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.ktx)
@@ -165,4 +171,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso.contrib)
     androidTestImplementation(libs.androidx.test.uiautomator)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.room.testing)
 }
