@@ -107,10 +107,17 @@ named `tekisuto-<version>-debug-<commit>`.
 ### Releases
 
 Every push to `main`, and every manual **Run workflow** on `main`, is also published on the
-[Releases page](https://github.com/abaga129/tekisuto/releases) as a signed APK, tagged
-`v<version>-build.<run>` (for example `v1.0.0-alpha-build.12`). Versions with a suffix such as
-`-alpha` are marked as pre-releases. The release notes list the changes since the previous
-release. Because every release is signed with the same key, each one installs as an update over
+[Releases page](https://github.com/abaga129/tekisuto/releases) as a signed APK:
+
+- The first build of a plain version (`versionName` in `app/build.gradle.kts`, such as `1.0.0`)
+  is the stable release `v1.0.0`, marked **Latest**. Its notes list the changes since the previous
+  stable release.
+- Every other build is a pre-release tagged `v<version>-build.<run>`: versions with a suffix such
+  as `1.1.0-beta`, and later builds of a version that already has its stable release (for example
+  `v1.0.0-build.14`). Their notes list the changes since the previous release.
+
+To publish the next stable release, set `versionName` to the new version (and raise
+`versionCode`) and push. Because every release is signed with the same key, each one installs as an update over
 the last.
 
 Releases need a signing key, set up once:

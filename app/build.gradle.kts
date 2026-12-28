@@ -13,8 +13,8 @@ android {
         applicationId = "com.abaga129.tekisuto"
         minSdk = 33
         targetSdk = 36
-        versionCode = 20
-        versionName = "1.0.0-alpha"
+        versionCode = 21
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DB_NAME_SUFFIX", "\"\"")

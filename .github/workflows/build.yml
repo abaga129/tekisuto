@@ -58,7 +58,7 @@ jobs:
 
   release:
     # Publishes every build of main (pushes and "Run workflow") as a GitHub release with a
-    # signed APK. Until the signing secrets exist (see README), the job only leaves a warning.
+    # signed APK: a stable release for the first build of a plain version, else a pre-release. Until the signing secrets exist (see README), the job only leaves a warning.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
@@ -111,14 +111,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-          tag="v${version}-build.${GITHUB_RUN_NUMBER}"
-          apk="tekisuto-${version}-build.${GITHUB_RUN_NUMBER}.apk"
+          # The first build of a plain version such as 1.0.0 is the stable release v1.0.0, marked
+          # Latest, with notes covering everything since the previous stable release. Every other
+          # build (versions like 1.0.0-alpha, or later builds of a version already released) is a
+          # pre-release tagged v<version>-build.<run>.
+          case "$version" in
+            *-*) stable=false ;;
+            *) if gh release view "v$version" > /dev/null 2>&1; then stable=false; else stable=true; fi ;;
+          esac
+          if [ "$stable" = true ]; then
+            tag="v$version"
+            apk="tekisuto-$version.apk"
+            title="Tekisuto $version"
+            previous=$(gh release list --exclude-pre-releases --exclude-drafts --limit 1 \
+              --json tagName --jq '.[0].tagName // empty')
+            flags="--latest"
+            [ -n "$previous" ] && flags="$flags --notes-start-tag $previous"
+          else
+            tag="v${version}-build.${GITHUB_RUN_NUMBER}"
+            apk="tekisuto-${version}-build.${GITHUB_RUN_NUMBER}.apk"
+            title="Tekisuto $version (build $GITHUB_RUN_NUMBER)"
+            flags="--prerelease"
+          fi
           mv app/build/outputs/apk/release/app-release.apk "$apk"
-          # Versions like 1.0.0-alpha are marked as pre-releases.
-          prerelease=""
-          case "$version" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$tag" "$apk" \
             --target "$GITHUB_SHA" \
-            --title "Tekisuto $version (build $GITHUB_RUN_NUMBER)" \
+            --title "$title" \
             --generate-notes \
-            $prerelease
+            $flags
