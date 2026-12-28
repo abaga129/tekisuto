@@ -19,7 +19,7 @@ class FloatingMenu(
     actions: Actions,
 ) {
     interface Actions {
-        fun translateScreen()
+        fun readScreen()
         fun scanAndLookUp()
         fun cameraScan()
         fun hideButton()
@@ -32,7 +32,7 @@ class FloatingMenu(
 
     init {
         fun item(action: () -> Unit) = { _: android.view.View -> hide(); action() }
-        binding.btnTranslateScreen.setOnClickListener(item(actions::translateScreen))
+        binding.btnReadScreen.setOnClickListener(item(actions::readScreen))
         binding.btnOcr.setOnClickListener(item(actions::scanAndLookUp))
         binding.btnCameraOcr.setOnClickListener(item(actions::cameraScan))
         binding.btnExitTekisuto.setOnClickListener(item(actions::hideButton))

@@ -21,7 +21,22 @@ class WordSegmenterTest {
     fun `japanese inflections look up the dictionary form`() {
         val words = segmenter.segment("毎日電車で会社に行きます", "ja")
         assertTrue(words.any { it.surface == "会社" })
-        assertTrue(words.any { it.surface == "行き" && it.lookup == "行く" })
+        assertTrue(words.any { it.surface == "行きます" && it.lookup == "行く" })
+    }
+
+    @Test
+    fun `japanese endings stay with their verb or adjective`() {
+        fun only(text: String) = segmenter.segment(text, "ja").single()
+        assertEquals(Word("食べた", "食べる"), only("食べた"))
+        assertEquals(Word("食べている", "食べる"), only("食べている"))
+        assertEquals(Word("読んで", "読む"), only("読んで"))
+        assertEquals(Word("高くない", "高い"), only("高くない"))
+    }
+
+    @Test
+    fun `endings only join inflectable words`() {
+        // です after a noun is a separate (dropped) word, not part of 好き.
+        assertEquals(listOf(Word("猫"), Word("好き")), segmenter.segment("猫が好きです", "ja"))
     }
 
     @Test

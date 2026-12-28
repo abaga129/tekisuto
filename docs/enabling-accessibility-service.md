@@ -85,7 +85,7 @@ The accessibility service can access screen content, which is why Android shows 
 Once accessibility is enabled:
 1. [Import dictionaries](importing-dictionaries.md) for word lookups
 2. [Configure OCR settings](settings-overview.md) for better text recognition
-3. [Try Translate Screen](floating-button.md) on some Japanese text
+3. [Try Read Screen](floating-button.md) on some Japanese text
 
 ---
 *Having trouble? Check our [troubleshooting section](README.md) or report issues on GitHub.*

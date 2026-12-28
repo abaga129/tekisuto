@@ -21,7 +21,7 @@ Welcome to the Tekisuto app documentation! This guide will help you set up and u
 1. **Enable Accessibility Service** - Required for screen capture functionality
 2. **Import a Dictionary** - Add JMdict or other Japanese dictionaries
 3. **Configure OCR Settings** - Set up text recognition preferences
-4. **Translate a Screen** - Double-tap the floating button on some text
+4. **Read a Screen** - Double-tap the floating button on some text and tap a word
 5. **Set up AnkiDroid** (Optional) - Export new vocabulary automatically
 
 ## Need Help?

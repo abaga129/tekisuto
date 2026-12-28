@@ -13,14 +13,14 @@ com.abaga129.tekisuto
 │   ├── prefs/AppSettings    app-wide settings (current profile id, floating button, whitelist)
 │   └── repository/          the only classes screens and services use to read or write data
 ├── ocr/                     OcrService → OcrEngine (ML Kit, Tesseract) → OcrResult with boxes
-├── translation/             TextTranslator (ML Kit on-device), ScreenTranslator (OCR + translate)
+├── translation/             TextTranslator (ML Kit on-device), ScreenReader (OCR + words), ScreenTranslator
 ├── dictionary/              DictionaryLookup (search + frequency/pitch/Anki status),
 │   └── yomitan/             DictionaryImporter, Yomitan archive reader and row parsers
 ├── text/                    language model, word segmentation, pitch accent, normalization
 ├── anki/                    AnkiRepository (AnkiDroid API), ExportToAnki, .apkg importer
 ├── speech/                  Azure text-to-speech and voice list
 ├── service/                 the accessibility service, floating button/menu, capture
-│   └── overlay/             Lens-style translation overlay
+│   └── overlay/             Read Screen overlay: tappable words, dictionary card, Translate all
 └── ui/                      one package per screen (Activity + ViewModel), plus shared bits
 ```
 
@@ -44,21 +44,28 @@ an `OcrResult`: blocks of lines, each with a bounding `Box` in image pixels. Eng
 geometry. `OcrLayout` (pure Kotlin, unit tested) decides reading order, including vertical
 Japanese and Chinese, which reads in columns from right to left.
 
-## Screen translation (the overlay)
+## Read Screen (the overlay)
 
-1. Double-tap the floating button or pick *Translate Screen* from its menu.
+1. Double-tap the floating button or pick *Read Screen* from its menu.
 2. `AccessibilityOcrService` hides its own windows and captures the screen with
-   `takeScreenshot()` (`ScreenCapture`).
-3. `TranslationOverlay` shows a full-screen accessibility window with the frozen screenshot
-   right away, so the content can't scroll out from under the translation.
-4. `ScreenTranslator.translate(bitmap)` is a Flow. It emits the OCR result first, then once
-   more as each block's translation arrives, and the overlay redraws each time.
-5. `TranslationOverlayView` paints each block's translation over the original. It fills the
-   block with the median colour of the block's border (usually the page or speech bubble) and
-   picks a text colour for contrast. Text is sized to fit the box.
-6. Tap a block for its original and translated text, *Copy*, or *Look up words*. *Look up
-   words* saves the screenshot and opens `LookupActivity` with that block's text. Back or ✕
-   closes the overlay.
+   `takeScreenshot()` (`ScreenCapture`), then hands the bitmap to a new
+   `ScreenOverlayController`, which runs that one overlay session.
+3. `ScreenOverlay` shows a full-screen accessibility window with the frozen screenshot right
+   away, so the content can't scroll out from under it. It only renders state; the controller
+   handles its `Listener` calls.
+4. `ScreenReader.read(bitmap)` runs OCR, which keeps a box per character (`OcrSymbol`), then
+   `OcrWords` (pure Kotlin, unit tested) segments each block with `WordSegmenter` and gives
+   each word the union of its characters' boxes, one box per line when a word wraps. Engines
+   without character boxes get evenly divided estimates.
+5. `ScreenOverlayView` outlines every word on the unchanged screenshot. Tapping one asks the
+   controller for a dictionary lookup by the word's dictionary form, shown in the word card
+   with `DictionaryMatchAdapter` (Anki export, audio). The card moves to the top when the word
+   is in the lower half of the screen. *Translate sentence* translates only that block.
+6. *Translate all* switches the view to the Lens-style mode: `ScreenTranslator.translate(scan)`
+   is a Flow that emits as each block's translation arrives, and each block is painted over
+   with its translation on the median colour of its border. It's computed on first use only.
+7. Words and blocks are accessibility nodes (`ExploreByTouchHelper`), so screen readers and
+   UiAutomator can read and tap them. Back or ✕ closes the overlay.
 
 ## Floating button visibility
 
@@ -90,7 +97,7 @@ the database.
   - Espresso drives the screens: main, dictionary manager and browser, lookup, profiles,
     settings, whitelist, AnkiDroid settings and `.apkg` import, crop and camera.
   - UiAutomator drives the accessibility service: the floating button and its menu, and
-    Translate Screen over a sample page. The overlay's text blocks are accessibility nodes,
+    Read Screen over a sample page. The overlay's words and blocks are accessibility nodes,
     which is how the tests read the translations.
   - OCR (ML Kit and Tesseract) and ML Kit translation run for real. The first run downloads
     the Japanese translation model and Tesseract's English data, so it needs network access.

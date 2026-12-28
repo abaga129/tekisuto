@@ -20,8 +20,18 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     }
 }
 
-/** One line of text (for vertical text, one column). */
-data class OcrLine(val text: String, val bounds: Box)
+/** One recognized character (or a few, for ligatures) and where it is. */
+data class OcrSymbol(val text: String, val bounds: Box)
+
+/**
+ * One line of text (for vertical text, one column).
+ *
+ * @param symbols the line's characters with their boxes, in reading order, when the engine
+ *   reports them; [OcrWords] estimates character positions when it doesn't
+ */
+data class OcrLine(val text: String, val bounds: Box, val symbols: List<OcrSymbol> = emptyList()) {
+    fun offset(dx: Int, dy: Int) = OcrLine(text, bounds.offset(dx, dy), symbols.map { it.copy(bounds = it.bounds.offset(dx, dy)) })
+}
 
 /**
  * A paragraph-like group of lines, in reading order.
@@ -44,7 +54,7 @@ data class OcrResult(val blocks: List<OcrBlock>, val imageWidth: Int, val imageH
         blocks = blocks.map { block ->
             block.copy(
                 bounds = block.bounds.offset(dx, dy),
-                lines = block.lines.map { it.copy(bounds = it.bounds.offset(dx, dy)) },
+                lines = block.lines.map { it.offset(dx, dy) },
             )
         },
         imageWidth = fullWidth,

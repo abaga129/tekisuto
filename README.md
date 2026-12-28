@@ -21,7 +21,7 @@ For details on the Tesseract backend, see [Tesseract OCR Backend](TESSERACT_OCR_
 
 ## Features
 
-- **Translate Screen**: Double-tap the floating button (or pick *Translate Screen* from its menu) to cover the screen with translations, in place, like Google Lens. Tap any block to see the original and translation side by side, copy them, or look the words up. Translation runs on-device with ML Kit.
+- **Read Screen**: Double-tap the floating button (or pick *Read Screen* from its menu) to freeze the screen with every word outlined in place. Tap a word for its dictionary card (reading, definitions, pitch accent, frequency) with Anki export, audio and a sentence translation. Inflected words are looked up by their dictionary form (食べた → 食べる). *Translate all* switches to a Google Lens-style view with every paragraph translated in place. Translation runs on-device with ML Kit.
 - **OCR Text Extraction**: Capture text from any app that doesn't block screenshots
 - **Dictionary Lookup**: Support for Yomitan/Yomichan format dictionaries
 - **Multiple Profiles**: Configure different settings for various languages or learning setups
@@ -37,8 +37,8 @@ For details on the Tesseract backend, see [Tesseract OCR Backend](TESSERACT_OCR_
 ## How It Works
 
 1. Enable the Tekisuto accessibility service; a floating button appears
-2. Double-tap it to translate the screen in place, or tap it for the menu:
-   - **Translate Screen**: Lens-style translated overlay
+2. Double-tap it to read the screen, or tap it for the menu:
+   - **Read Screen**: tap any word on screen to look it up (or translate everything)
    - **Scan and Look Up**: crop part of the screen, then look its words up in your dictionaries
    - **Camera OCR**: the same, from a photo
 3. Export dictionary entries to AnkiDroid as flashcards

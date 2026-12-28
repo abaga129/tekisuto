@@ -26,7 +26,14 @@ class MlKitOcrEngine @Inject constructor() : OcrEngine {
     override suspend fun recognize(bitmap: Bitmap, language: OcrLanguage): List<List<OcrLine>> {
         val text = recognizer(language.script).process(InputImage.fromBitmap(bitmap, 0)).await()
         return text.textBlocks.map { block ->
-            block.lines.mapNotNull { line -> line.boundingBox?.let { OcrLine(line.text, it.toBox()) } }
+            block.lines.mapNotNull { line ->
+                line.boundingBox?.let { bounds ->
+                    val symbols = line.elements.flatMap { element ->
+                        element.symbols.mapNotNull { symbol -> symbol.boundingBox?.let { OcrSymbol(symbol.text, it.toBox()) } }
+                    }
+                    OcrLine(line.text, bounds.toBox(), symbols)
+                }
+            }
         }
     }
 

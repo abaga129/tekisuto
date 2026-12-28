@@ -1,5 +1,6 @@
 package com.abaga129.tekisuto.text
 
+import com.atilika.kuromoji.ipadic.Token
 import com.atilika.kuromoji.ipadic.Tokenizer
 import com.huaban.analysis.jieba.JiebaSegmenter
 import javax.inject.Inject
@@ -29,17 +30,44 @@ class WordSegmenter @Inject constructor() {
             else -> SEPARATED_WORD.findAll(text).map { Word(it.value) }.toList()
         }
 
-    private fun japanese(text: String): List<Word> = kuromoji.tokenize(text).mapNotNull { token ->
-        val surface = token.surface
-        val skip = token.partOfSpeechLevel1 in JAPANESE_SKIPPED_POS ||
-            surface.isBlank() ||
-            (surface.length == 1 && surface[0] in '぀'..'ゟ')
-        if (skip) {
-            null
-        } else {
+    /**
+     * Content words with their dictionary forms. Endings stay with the verb or adjective they
+     * inflect (食べ + た → 食べた, 行き + ます → 行きます, 食べ + て + いる → 食べている), so a
+     * word reads as it's written; particles and punctuation are dropped.
+     */
+    private fun japanese(text: String): List<Word> {
+        val tokens = kuromoji.tokenize(text)
+        val words = mutableListOf<Word>()
+        var inflectable = false
+        tokens.forEach { token ->
+            val surface = token.surface
+            if (inflectable && isEnding(token)) {
+                val last = words.removeAt(words.lastIndex)
+                words += last.copy(surface = last.surface + surface)
+                return@forEach
+            }
+            val skip = token.partOfSpeechLevel1 in JAPANESE_SKIPPED_POS ||
+                surface.isBlank() ||
+                (surface.length == 1 && surface[0] in '぀'..'ゟ')
+            if (skip) {
+                inflectable = false
+                return@forEach
+            }
             val base = token.baseForm?.takeIf { it.isNotBlank() && it != "*" } ?: surface
-            Word(surface, base)
+            words += Word(surface, base)
+            inflectable = token.partOfSpeechLevel1 in INFLECTABLE_POS
         }
+        return words
+    }
+
+    /** Auxiliaries (ます, た, ない), dependent verbs (いる in 食べている) and the て/で that joins them. */
+    private fun isEnding(token: Token): Boolean {
+        val pos1 = token.partOfSpeechLevel1
+        val pos2 = token.partOfSpeechLevel2
+        return pos1 == "助動詞" ||
+            (pos1 == "動詞" && (pos2 == "非自立" || pos2 == "接尾")) ||
+            (pos1 == "形容詞" && pos2 == "非自立") ||
+            (pos1 == "助詞" && pos2 == "接続助詞" && token.surface in TE_FORMS)
     }
 
     private fun chinese(text: String): List<Word> =
@@ -52,6 +80,10 @@ class WordSegmenter @Inject constructor() {
 
     private companion object {
         val SEPARATED_WORD = Regex("[^\\s,.。、!?:;\"()\\[\\]]+")
+
+        /** Words that take endings (verbs and adjectives). */
+        val INFLECTABLE_POS = setOf("動詞", "形容詞")
+        val TE_FORMS = setOf("て", "で")
 
         /** Particles, auxiliary verbs, symbols, conjunctions and sentence markers. */
         val JAPANESE_SKIPPED_POS = setOf("助詞", "助動詞", "記号", "接続詞", "BOS/EOS")

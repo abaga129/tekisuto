@@ -26,10 +26,10 @@
             android:layout_marginBottom="16dp" />
 
         <Button
-            android:id="@+id/btn_translate_screen"
+            android:id="@+id/btn_read_screen"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/translate_screen"
+            android:text="@string/read_screen"
             android:drawableStart="@drawable/ic_ocr_small"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"

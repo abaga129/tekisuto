@@ -76,7 +76,7 @@
     <!-- Popup Menu -->
     <string name="menu_title">Tekisuto Scan</string>
     <string name="perform_ocr">Scan and Look Up</string>
-    <string name="translate_screen">Translate Screen</string>
+    <string name="read_screen">Read Screen</string>
     <string name="camera_ocr">Camera OCR</string>
     <string name="close">Close</string>
     <string name="exit_tekisuto">Exit Tekisuto</string>
@@ -282,15 +282,26 @@
     </string-array>
 
     <!-- Screen translation overlay -->
-    <string name="overlay_show_original">Original</string>
-    <string name="overlay_show_translation">Translated</string>
+    <string name="overlay_translate_all">Translate all</string>
+    <string name="overlay_show_words">Words</string>
     <string name="overlay_look_up">Look up words</string>
+    <string name="overlay_open_lookup">Open in lookup</string>
+    <string name="overlay_translate_sentence">Translate sentence</string>
+    <string name="overlay_word_hint">Tap a word to look it up</string>
+    <string name="overlay_block_hint">Tap text for details</string>
+    <string name="overlay_no_words">No words found on screen</string>
+    <string name="overlay_looking_up">Looking up…</string>
+    <string name="overlay_no_entries">No dictionary entries for this word</string>
+    <string name="overlay_base_form">Dictionary form: %1$s</string>
+    <string name="overlay_close_card">Close</string>
+    <string name="overlay_anki_setup">Finish setting up AnkiDroid, then try again</string>
     <string name="overlay_recognizing">Reading text…</string>
     <string name="overlay_translating">Translating…</string>
     <string name="overlay_no_text">No text found on screen</string>
     <string name="overlay_tap_hint">Tap text for details</string>
     <string name="overlay_capture_failed">Couldn\'t capture the screen. Some apps block screenshots.</string>
-    <string name="overlay_error">Translation failed: %1$s</string>
+    <string name="overlay_error">Couldn\'t read the screen: %1$s</string>
+    <string name="overlay_translation_failed">Translation failed: %1$s</string>
     <string name="overlay_languages">%1$s → %2$s</string>
     <string name="copied_to_clipboard">Copied</string>
     <string name="floating_button_hidden">Tekisuto floating button hidden. Show it again from the app.</string>

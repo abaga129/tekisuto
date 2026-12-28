@@ -11,14 +11,10 @@ import android.widget.Toast
 import com.abaga129.tekisuto.R
 import com.abaga129.tekisuto.data.prefs.AppSettings
 import com.abaga129.tekisuto.data.repository.AppWhitelistRepository
-import com.abaga129.tekisuto.service.overlay.TranslationOverlay
-import com.abaga129.tekisuto.translation.ScreenTranslator
+import com.abaga129.tekisuto.service.overlay.ScreenOverlayController
 import com.abaga129.tekisuto.ui.capture.CameraCaptureActivity
 import com.abaga129.tekisuto.ui.capture.ImageCropActivity
-import com.abaga129.tekisuto.ui.lookup.LookupActivity
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -27,9 +23,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import javax.inject.Provider
 
 /**
- * Hosts the floating button, its menu and the screen-translation overlay. The class name is
+ * Hosts the floating button, its menu and the screen overlay. The class name is
  * referenced by users' accessibility settings, so it must not change.
  */
 @AndroidEntryPoint
@@ -38,7 +35,7 @@ class AccessibilityOcrService : AccessibilityService(), FloatingMenu.Actions {
     @Inject lateinit var settings: AppSettings
     @Inject lateinit var whitelist: AppWhitelistRepository
     @Inject lateinit var serviceState: ServiceState
-    @Inject lateinit var screenTranslator: ScreenTranslator
+    @Inject lateinit var overlays: Provider<ScreenOverlayController>
     @Inject lateinit var screenshots: ScreenshotStore
 
     private val scope = MainScope()
@@ -53,14 +50,14 @@ class AccessibilityOcrService : AccessibilityService(), FloatingMenu.Actions {
     /** True while we capture the screen or show the overlay; the button hides meanwhile. */
     private val busy = MutableStateFlow(false)
 
-    private var overlay: TranslationOverlay? = null
-    private var translationJob: Job? = null
+    private var overlay: ScreenOverlayController? = null
+    private var reading = false
     private var ignoredPackages = emptySet<String>()
 
     override fun onServiceConnected() {
         windowManager = getSystemService(WindowManager::class.java)
         capture = ScreenCapture(this)
-        button = FloatingButton(this, windowManager, settings, onTap = { menu.toggle() }, onDoubleTap = ::translateScreen)
+        button = FloatingButton(this, windowManager, settings, onTap = { menu.toggle() }, onDoubleTap = ::readScreen)
         menu = FloatingMenu(this, windowManager, this)
         ignoredPackages = setOf("android", "com.android.systemui") +
             getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }
@@ -112,28 +109,26 @@ class AccessibilityOcrService : AccessibilityService(), FloatingMenu.Actions {
 
     // Menu actions
 
-    /** Captures the screen and covers it with translations, like Google Lens. */
-    override fun translateScreen() {
-        if (translationJob?.isActive == true) return
-        translationJob = scope.launch {
-            val bitmap = captureWithoutOverlays() ?: run {
+    /**
+     * Captures the screen and shows it frozen with every word outlined: tap a word to look it
+     * up, or switch to "Translate all".
+     */
+    override fun readScreen() {
+        if (reading || overlay != null) return
+        reading = true
+        scope.launch {
+            val bitmap = captureWithoutOverlays()
+            reading = false
+            if (bitmap == null) {
                 busy.value = false
                 toast(R.string.overlay_capture_failed)
                 return@launch
             }
-            val overlay = TranslationOverlay(
-                this@AccessibilityOcrService,
-                windowManager,
-                onClose = ::closeOverlay,
-                onLookUp = { text -> lookUp(text, bitmap) },
-            ).also { overlay = it }
-            overlay.show(bitmap)
-            try {
-                screenTranslator.translate(bitmap).collect(overlay::update)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                overlay.setStatus(getString(R.string.overlay_error, e.message ?: e.javaClass.simpleName))
+            overlay = overlays.get().also {
+                it.open(this@AccessibilityOcrService, windowManager, bitmap) {
+                    overlay = null
+                    busy.value = false
+                }
             }
         }
     }
@@ -172,18 +167,8 @@ class AccessibilityOcrService : AccessibilityService(), FloatingMenu.Actions {
         return capture.capture()
     }
 
-    private fun lookUp(text: String, screenshot: Bitmap) {
-        scope.launch {
-            val file = screenshots.save(screenshot)
-            startActivity(LookupActivity.intent(this@AccessibilityOcrService, file, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            closeOverlay()
-        }
-    }
-
     private fun closeOverlay() {
-        translationJob?.cancel()
-        translationJob = null
-        overlay?.dismiss()
+        overlay?.close()
         overlay = null
         busy.value = false
     }

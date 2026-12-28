@@ -65,6 +65,7 @@ class TesseractOcrEngine @Inject constructor(
 
         val blockBoxes = mutableListOf<Box>()
         val lines = mutableListOf<OcrLine>()
+        val symbols = mutableListOf<OcrSymbol>()
         api.resultIterator?.let { iterator ->
             try {
                 iterator.begin()
@@ -78,10 +79,20 @@ class TesseractOcrEngine @Inject constructor(
                         lines += OcrLine(text, scaled(iterator.getBoundingRect(PageIteratorLevel.RIL_TEXTLINE).toBox()))
                     }
                 } while (iterator.next(PageIteratorLevel.RIL_TEXTLINE))
+                iterator.begin()
+                do {
+                    val text = iterator.getUTF8Text(PageIteratorLevel.RIL_SYMBOL)?.trim().orEmpty()
+                    if (text.isNotEmpty()) symbols += OcrSymbol(text, scaled(iterator.getBoundingRect(PageIteratorLevel.RIL_SYMBOL).toBox()))
+                } while (iterator.next(PageIteratorLevel.RIL_SYMBOL))
             } finally {
                 iterator.delete()
             }
         }
+        // Each character goes to the line containing its center (both lists are in reading order).
+        val symbolsByLine = symbols.groupBy { symbol ->
+            lines.indexOfFirst { it.bounds.contains(symbol.bounds.centerX, symbol.bounds.centerY) }
+        }
+        for (i in lines.indices) lines[i] = lines[i].copy(symbols = symbolsByLine[i].orEmpty())
         val grouped = lines.groupBy { line ->
             blockBoxes.indexOfFirst { it.contains(line.bounds.centerX, line.bounds.centerY) }
         }

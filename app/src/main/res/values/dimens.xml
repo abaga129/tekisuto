@@ -7,4 +7,7 @@
 
     <!-- Dictionary matches -->
     <dimen name="dictionary_item_spacing">4dp</dimen>
+
+    <!-- Screen overlay: the word card's dictionary list scrolls beyond this. -->
+    <dimen name="overlay_matches_max_height">300dp</dimen>
 </resources>

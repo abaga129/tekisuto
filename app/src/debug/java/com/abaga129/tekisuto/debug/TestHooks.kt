@@ -12,6 +12,7 @@ import com.abaga129.tekisuto.dictionary.DictionaryImporter
 import com.abaga129.tekisuto.dictionary.DictionaryLookup
 import com.abaga129.tekisuto.ocr.OcrService
 import com.abaga129.tekisuto.service.ServiceState
+import com.abaga129.tekisuto.translation.ScreenReader
 import com.abaga129.tekisuto.translation.ScreenTranslator
 import com.abaga129.tekisuto.translation.TextTranslator
 import dagger.hilt.EntryPoint
@@ -37,6 +38,7 @@ interface TestHooks {
     fun lookup(): DictionaryLookup
     fun ocr(): OcrService
     fun translator(): TextTranslator
+    fun screenReader(): ScreenReader
     fun screenTranslator(): ScreenTranslator
     fun serviceState(): ServiceState
 }

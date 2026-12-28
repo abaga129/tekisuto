@@ -3,36 +3,44 @@
 Once the [accessibility service is enabled](enabling-accessibility-service.md), Tekisuto shows a
 small floating button over other apps. Drag it anywhere; it remembers where you leave it.
 
-- **Double-tap** the button to translate the screen.
+- **Double-tap** the button to read the screen.
 - **Tap** it to open the menu.
 
 ## The menu
 
 | Item | What it does |
 | --- | --- |
-| **Translate Screen** | Covers the screen with translations (same as a double-tap). |
+| **Read Screen** | Outlines every word on screen so you can tap one to look it up (same as a double-tap). |
 | **Scan and Look Up** | Takes a screenshot, lets you crop it, then looks up the words in it. |
 | **Camera Scan** | Takes a photo and looks up the words in it. |
 | **Close** | Closes the menu. |
 | **Exit Tekisuto** | Hides the button until you choose **Show Floating Button** in the app's menu. |
 
-## Translate Screen
+## Read Screen
 
-Translate Screen works like Google Lens: Tekisuto reads the text on screen and draws the
-translation over each paragraph, matching the background colour underneath.
+Read Screen freezes what's on screen and outlines every word in its place, so you can read
+the original and look up only the words you don't know.
 
 1. Open the text you want to read in any app.
-2. Double-tap the floating button (or choose **Translate Screen**).
-3. Translations fill in one block at a time. The first time you translate a language, its
-   translation model downloads (about 30 MB), so that run takes longer.
-4. Tap a translated block to see the original text and the full translation. From there:
-   - **Copy** copies both to the clipboard.
-   - **Look up words** opens the block's text in the lookup screen.
-5. **Original** switches between the translations and the original screen.
-6. Press **Back** or **✕** to close the overlay.
+2. Double-tap the floating button (or choose **Read Screen**).
+3. Tap a word. A card shows its dictionary entries: reading, definitions, pitch accent and
+   frequency. Inflected words are looked up by their dictionary form, so tapping 食べた shows
+   食べる. The card sits at the bottom, or at the top when the word is low on the screen.
+4. From the card:
+   - The **Anki** button on an entry makes a flashcard, with the sentence and screenshot as
+     context. Words already in Anki are marked with a ✓.
+   - The **play** button speaks the word (needs an Azure Speech key).
+   - **Translate sentence** translates just the sentence the word is in.
+   - **Open in lookup** opens the sentence in the lookup screen.
+5. Tap the word again, or **✕** on the card, to close the card.
+6. **Translate all** covers every paragraph with its translation, like Google Lens. Tap a
+   paragraph for the original and translation, **Copy** or **Look up words**. **Words** goes
+   back to the outlined words.
+7. Press **Back** or **✕** to close the overlay.
 
-The source language is the **OCR Language** in [settings](settings-overview.md), and the
-translation goes into **Target Language**. Translation runs on the device with ML Kit.
+The language read is the **OCR Language** in [settings](settings-overview.md), and
+translations go into **Target Language**. Translation runs on the device with ML Kit; the first
+translation for a language downloads its model (about 30 MB).
 
 ## Scan and Look Up
 
@@ -65,6 +73,11 @@ pinch to zoom, then take the photo. The lookup screen opens with the words it fo
 
 **Double-tap opens the menu instead**
 - Tap a little faster; both taps need to land within about a third of a second.
+
+**A word shows no dictionary entries**
+- OCR may have misread a character (for example 猫 as 描). Use **Open in lookup** and correct
+  the word in the search box there.
+- Make sure a dictionary for the language is enabled for your profile.
 
 **Translations don't appear**
 - The first translation for a language needs an internet connection to download its model.

@@ -21,34 +21,46 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
 import com.abaga129.tekisuto.ocr.Box
+import com.abaga129.tekisuto.ocr.OcrWord
 import com.abaga129.tekisuto.translation.ScreenTranslation
 
 /**
- * Draws a frozen screenshot with each recognized block covered by its translation, matched
- * to the background colour underneath, the way Google Lens does. Tapping a block reports it.
+ * Draws a frozen screenshot and what was read on it, in one of two modes:
+ * - [Mode.WORDS]: each word gets a light outline and can be tapped; the tapped word is
+ *   highlighted. The original text stays exactly as it looked.
+ * - [Mode.TRANSLATION]: each block is covered by its translation, on the colour sampled from
+ *   underneath, the way Google Lens does.
  *
- * Each block is also an accessibility node carrying the text it shows, so screen readers
- * (and UI tests) can read and tap the translations.
+ * Words and blocks are also accessibility nodes carrying their text, so screen readers (and UI
+ * tests) can read and tap them.
  */
-class TranslationOverlayView(context: Context) : View(context) {
+class ScreenOverlayView(context: Context) : View(context) {
 
+    enum class Mode { WORDS, TRANSLATION }
+
+    var onWordTapped: ((index: Int) -> Unit)? = null
     var onBlockTapped: ((index: Int) -> Unit)? = null
 
-    /** When true the translations are hidden and only outlines show, to compare with the original. */
-    var showOriginal: Boolean = false
+    var mode: Mode = Mode.WORDS
+        set(value) {
+            field = value
+            changed()
+        }
+
+    var selectedWord: Int = -1
         set(value) {
             field = value
             invalidate()
-            accessibility.invalidateRoot()
         }
 
-    var selectedIndex: Int = -1
+    var selectedBlock: Int = -1
         set(value) {
             field = value
             invalidate()
         }
 
     private var screenshot: Bitmap? = null
+    private var words: List<OcrWord> = emptyList()
     private var translation: ScreenTranslation? = null
     private val styles = mutableMapOf<Int, BlockStyle>()
     private val layouts = mutableMapOf<Int, StaticLayout>()
@@ -56,12 +68,20 @@ class TranslationOverlayView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val wordOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2 * density
+        strokeWidth = 1.5f * density
+        color = Color.argb(150, 66, 133, 244)
     }
-    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val selectedOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f * density
+        color = Color.rgb(66, 133, 244)
+    }
+    private val selectedFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 66, 133, 244) }
     private val pendingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 66, 133, 244) }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+
     /** Where this view sits on screen; screenshot pixels map 1:1 to screen pixels. */
     private val screenOffset = IntArray(2)
 
@@ -69,7 +89,7 @@ class TranslationOverlayView(context: Context) : View(context) {
     private val padding = 2 * density
     private val corner = 4 * density
 
-    private val accessibility = BlockAccessibility().also { ViewCompat.setAccessibilityDelegate(this, it) }
+    private val accessibility = Nodes().also { ViewCompat.setAccessibilityDelegate(this, it) }
 
     private val gestures = GestureDetector(
         context,
@@ -77,7 +97,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             override fun onDown(e: MotionEvent) = true
 
             override fun onSingleTapUp(e: MotionEvent): Boolean {
-                onBlockTapped?.invoke(blockAt(e.x, e.y))
+                tap(itemAt(e.x, e.y))
                 return true
             }
         },
@@ -87,8 +107,12 @@ class TranslationOverlayView(context: Context) : View(context) {
         screenshot = bitmap
         styles.clear()
         layouts.clear()
-        invalidate()
-        accessibility.invalidateRoot()
+        changed()
+    }
+
+    fun setWords(value: List<OcrWord>) {
+        words = value
+        changed()
     }
 
     fun setTranslation(value: ScreenTranslation) {
@@ -98,9 +122,11 @@ class TranslationOverlayView(context: Context) : View(context) {
         value.blocks.forEachIndexed { i, block ->
             if (previous?.blocks?.getOrNull(i)?.translation != block.translation) layouts.remove(i)
         }
-        invalidate()
-        accessibility.invalidateRoot()
+        changed()
     }
+
+    /** Where a word is in this view's coordinates, for placing the card. */
+    fun wordBounds(index: Int): RectF? = words.getOrNull(index)?.let { toView(it.bounds) }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean = gestures.onTouchEvent(event)
@@ -116,34 +142,42 @@ class TranslationOverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val bitmap = screenshot ?: return
         canvas.drawBitmap(bitmap, -screenOffset[0].toFloat(), -screenOffset[1].toFloat(), bitmapPaint)
+        when (mode) {
+            Mode.WORDS -> drawWords(canvas)
+            Mode.TRANSLATION -> drawTranslation(canvas, bitmap)
+        }
+    }
 
+    private fun drawWords(canvas: Canvas) {
+        words.forEachIndexed { index, word ->
+            val selected = index == selectedWord
+            word.boxes.forEach { box ->
+                val rect = toView(box).apply { inset(-padding, -padding) }
+                if (selected) canvas.drawRoundRect(rect, corner, corner, selectedFill)
+                canvas.drawRoundRect(rect, corner, corner, if (selected) selectedOutline else wordOutline)
+            }
+        }
+    }
+
+    private fun drawTranslation(canvas: Canvas, bitmap: Bitmap) {
         val state = translation ?: return
         state.blocks.forEachIndexed { index, block ->
             val rect = toView(block.block.bounds).apply { inset(-padding, -padding) }
-            val style = styles.getOrPut(index) { BlockStyle.sample(bitmap, block.block.bounds) }
             val text = block.translation
-
-            when {
-                text == null -> canvas.drawRoundRect(rect, corner, corner, pendingPaint)
-                showOriginal -> {
-                    outlinePaint.color = Color.argb(160, 66, 133, 244)
-                    canvas.drawRoundRect(rect, corner, corner, outlinePaint)
-                }
-                else -> {
-                    fillPaint.color = style.background
-                    canvas.drawRoundRect(rect, corner, corner, fillPaint)
-                    val layout = layouts.getOrPut(index) { fitText(text, rect, style.text, block.block.lines.size) }
-                    canvas.save()
-                    canvas.clipRect(rect)
-                    canvas.translate(rect.left, rect.top + ((rect.height() - layout.height) / 2).coerceAtLeast(0f))
-                    layout.draw(canvas)
-                    canvas.restore()
-                }
+            if (text == null) {
+                canvas.drawRoundRect(rect, corner, corner, pendingPaint)
+            } else {
+                val style = styles.getOrPut(index) { BlockStyle.sample(bitmap, block.block.bounds) }
+                fillPaint.color = style.background
+                canvas.drawRoundRect(rect, corner, corner, fillPaint)
+                val layout = layouts.getOrPut(index) { fitText(text, rect, style.text, block.block.lines.size) }
+                canvas.save()
+                canvas.clipRect(rect)
+                canvas.translate(rect.left, rect.top + ((rect.height() - layout.height) / 2).coerceAtLeast(0f))
+                layout.draw(canvas)
+                canvas.restore()
             }
-            if (index == selectedIndex) {
-                outlinePaint.color = Color.rgb(66, 133, 244)
-                canvas.drawRoundRect(rect, corner, corner, outlinePaint)
-            }
+            if (index == selectedBlock) canvas.drawRoundRect(rect, corner, corner, selectedOutline)
         }
     }
 
@@ -179,8 +213,34 @@ class TranslationOverlayView(context: Context) : View(context) {
             .build()
     }
 
-    private fun blockAt(x: Float, y: Float): Int =
-        translation?.blocks?.indexOfLast { toView(it.block.bounds).apply { inset(-padding, -padding) }.contains(x, y) } ?: -1
+    // Items are words in WORDS mode and blocks in TRANSLATION mode.
+
+    private val itemCount: Int
+        get() = if (mode == Mode.WORDS) words.size else translation?.blocks?.size ?: 0
+
+    private fun itemBoxes(index: Int): List<Box> = when (mode) {
+        Mode.WORDS -> words.getOrNull(index)?.boxes.orEmpty()
+        Mode.TRANSLATION -> listOfNotNull(translation?.blocks?.getOrNull(index)?.block?.bounds)
+    }
+
+    private fun itemText(index: Int): String = when (mode) {
+        Mode.WORDS -> words.getOrNull(index)?.text.orEmpty()
+        Mode.TRANSLATION -> translation?.blocks?.getOrNull(index)?.let { it.translation ?: it.block.text }.orEmpty()
+    }
+
+    private fun itemAt(x: Float, y: Float): Int = (itemCount - 1 downTo 0).firstOrNull { index ->
+        itemBoxes(index).any { toView(it).apply { inset(-padding, -padding) }.contains(x, y) }
+    } ?: -1
+
+    private fun tap(index: Int) = when (mode) {
+        Mode.WORDS -> onWordTapped?.invoke(index)
+        Mode.TRANSLATION -> onBlockTapped?.invoke(index)
+    }
+
+    private fun changed() {
+        invalidate()
+        accessibility.invalidateRoot()
+    }
 
     /** Maps screenshot (screen) pixels to this view's coordinates. */
     private fun toView(box: Box): RectF {
@@ -189,43 +249,38 @@ class TranslationOverlayView(context: Context) : View(context) {
         return RectF(box.left - dx, box.top - dy, box.right - dx, box.bottom - dy)
     }
 
-    /** Exposes each block as a virtual view whose text is what the block currently shows. */
-    private inner class BlockAccessibility : ExploreByTouchHelper(this) {
-        override fun getVirtualViewAt(x: Float, y: Float): Int = blockAt(x, y).takeIf { it >= 0 } ?: INVALID_ID
+    private fun sp(value: Float) =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
+
+    /** Exposes each word (or block) as a virtual view whose text is what it shows. */
+    private inner class Nodes : ExploreByTouchHelper(this) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int = itemAt(x, y).takeIf { it >= 0 } ?: INVALID_ID
 
         override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
-            translation?.blocks?.indices?.let(virtualViewIds::addAll)
+            virtualViewIds.addAll(0 until itemCount)
         }
 
         // ExploreByTouchHelper still requires bounds in parent coordinates.
         @Suppress("DEPRECATION")
         override fun onPopulateNodeForVirtualView(virtualViewId: Int, node: AccessibilityNodeInfoCompat) {
-            val block = translation?.blocks?.getOrNull(virtualViewId)
-            if (block == null) {
-                // The framework requires bounds and some text even for a stale id.
-                node.text = ""
-                node.setBoundsInParent(Rect())
-                return
-            }
-            val translated = block.translation
-            node.text = if (showOriginal || translated == null) block.block.text else translated
-            node.className = TranslationOverlayView::class.java.name
-            node.isClickable = true
-            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+            val boxes = itemBoxes(virtualViewId)
+            node.text = itemText(virtualViewId)
             val bounds = Rect()
-            toView(block.block.bounds).roundOut(bounds)
+            Box.union(boxes)?.let { toView(it).roundOut(bounds) }
             node.setBoundsInParent(bounds)
+            if (boxes.isEmpty()) return
+            node.className = ScreenOverlayView::class.java.name
+            node.isClickable = true
+            node.isSelected = virtualViewId == (if (mode == Mode.WORDS) selectedWord else selectedBlock)
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
         }
 
         override fun onPerformActionForVirtualView(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
             if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
-            onBlockTapped?.invoke(virtualViewId)
+            tap(virtualViewId)
             return true
         }
     }
-
-    private fun sp(value: Float) =
-        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 
     /** Background and text colours for one block, sampled from the screenshot. */
     private data class BlockStyle(val background: Int, val text: Int) {

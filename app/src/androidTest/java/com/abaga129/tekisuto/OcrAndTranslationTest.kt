@@ -54,10 +54,29 @@ class OcrAndTranslationTest : AppTest() {
     }
 
     @Test
+    fun screenReaderFindsEachWordAndWhereItIs() = runBlocking {
+        TestApp.updateProfile { it.copy(ocrService = "mlkit", ocrLanguage = "japanese") }
+        val image = Fixtures.textImage("words.png", "猫が好きです", "パンを食べた")
+        val scan = hooks.screenReader().read(Fixtures.bitmap(image))
+        val words = scan.words.associateBy { it.text }
+
+        val cat = checkNotNull(words["猫"]) { "猫 not found in ${scan.words.map { it.text }}" }
+        val like = checkNotNull(words["好き"]) { "好き not found in ${scan.words.map { it.text }}" }
+        assertTrue("猫 comes before 好き on the line", cat.bounds.right <= like.bounds.left + 5)
+        assertTrue("words sit on the first line", cat.bounds.bottom < scan.ocr.imageHeight / 2)
+        // Inflected words keep the text as written and look up the dictionary form.
+        val eat = checkNotNull(scan.words.firstOrNull { it.lookup == "食べる" }) { "no word for 食べる in ${scan.words}" }
+        assertTrue("食べ… is on the second line", eat.bounds.top > cat.bounds.bottom)
+        // Particles aren't offered as words.
+        assertTrue("が" !in words && "を" !in words)
+    }
+
+    @Test
     fun translatesEveryBlockOnAScreenshot() = runBlocking {
         TestApp.updateProfile { it.copy(ocrService = "mlkit", ocrLanguage = "japanese", translateTargetLanguage = "en") }
         val screenshot = Fixtures.bitmap(Fixtures.textImage("screen.png", "猫が好きです", "", "日本語を勉強する"))
-        val result: ScreenTranslation = withTimeout(180_000) { hooks.screenTranslator().translate(screenshot).last() }
+        val scan = hooks.screenReader().read(screenshot)
+        val result: ScreenTranslation = withTimeout(180_000) { hooks.screenTranslator().translate(scan).last() }
 
         assertTrue("expected the translation to finish", result.isComplete)
         assertEquals("ja", result.sourceLanguage.code)
