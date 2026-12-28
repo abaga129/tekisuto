@@ -15,6 +15,7 @@
 local.properties
 app/release/**/*
 dictionaries/
+/dicts/
 screenshots/
 *.txt
 

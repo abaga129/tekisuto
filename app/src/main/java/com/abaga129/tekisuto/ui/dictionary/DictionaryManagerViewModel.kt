@@ -66,7 +66,7 @@ class DictionaryManagerViewModel @Inject constructor(
         viewModelScope.launch { profiles.requireActive() }
     }
 
-    /** Imports a Yomitan .zip and adds it to the active profile. */
+    /** Imports a dictionary (Yomitan, MDict, StarDict or Kobo) and adds it to the active profile. */
     fun import(uri: Uri) {
         if (importProgress.value != null) return
         viewModelScope.launch {

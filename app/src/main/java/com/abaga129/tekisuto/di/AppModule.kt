@@ -32,6 +32,7 @@ object AppModule {
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase = AppDatabase.build(context)
 
     @Provides fun dictionaryDao(db: AppDatabase) = db.dictionaryDao()
+    @Provides fun dictionaryFormDao(db: AppDatabase) = db.dictionaryFormDao()
     @Provides fun dictionaryMetadataDao(db: AppDatabase) = db.dictionaryMetadataDao()
     @Provides fun exportedWordDao(db: AppDatabase) = db.exportedWordDao()
     @Provides fun profileDao(db: AppDatabase) = db.profileDao()

@@ -7,13 +7,18 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import androidx.core.content.FileProvider
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.io.File
+import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Test data built at run time: small Yomitan dictionaries and images of text. */
+/** Test data built at run time: small dictionaries (Yomitan, Kobo, StarDict) and images of text. */
 object Fixtures {
 
     data class Term(
@@ -27,6 +32,7 @@ object Fixtures {
 
     const val DICTIONARY_TITLE = "Tekisuto Test Dictionary"
     const val FREQUENCY_TITLE = "Tekisuto Test Frequencies"
+    const val STARDICT_TITLE = "Tekisuto Test StarDict"
 
     val TERMS = listOf(
         Term("猫", "ねこ", "n", "cat", 2_000, 1),
@@ -71,6 +77,56 @@ object Fixtures {
             TERMS.map { t -> JSONArray(listOf(t.term, "freq", JSONObject(mapOf("value" to t.frequency / 2, "displayValue" to "#${t.frequency / 2}")))) },
         ).toString(),
     )
+
+    /**
+     * A Kobo dicthtml dictionary: gzipped HTML entries with their inflected forms as variants,
+     * plus the `words` index Kobo readers use.
+     */
+    fun koboDictionary(): File {
+        val file = File(dir, "dicthtml-es.zip")
+        ZipOutputStream(file.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("su.html"))
+            val html = "<html><w><p><a name=\"suizo\" /><b>suizo</b><ol><li>De Suiza.</li></ol></p>" +
+                "<var><variant name=\"suiza\"/><variant name=\"suizas\"/><variant name=\"suizos\"/></var></w>" +
+                "<w><p><a name=\"sueño\" /><b>sueño</b><ol><li>Acto de dormir.</li></ol></p>" +
+                "<var><variant name=\"sueños\"/></var></w></html>"
+            zip.write(ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(html.toByteArray()) } }.toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("words"))
+            zip.write("We love Marisa.".toByteArray())
+            zip.closeEntry()
+        }
+        return file
+    }
+
+    /** A StarDict dictionary, as KOReader uses them: .ifo, .idx, .dict.dz and .syn in a .tar.gz. */
+    fun stardictDictionary(): File {
+        val words = listOf("gato" to "cat", "perro" to "dog")
+        val dict = ByteArrayOutputStream()
+        val idx = ByteArrayOutputStream()
+        DataOutputStream(idx).use { out ->
+            words.forEach { (word, gloss) ->
+                out.write(word.toByteArray()); out.write(0)
+                out.writeInt(dict.size()); out.writeInt(gloss.toByteArray().size)
+                dict.write(gloss.toByteArray())
+            }
+        }
+        val syn = ByteArrayOutputStream()
+        DataOutputStream(syn).use { out -> out.write("perros".toByteArray()); out.write(0); out.writeInt(1) }
+        val dictDz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(dict.toByteArray()) } }
+        val ifo = "StarDict's dict ifo file\nversion=2.4.2\nwordcount=2\nsynwordcount=1\nidxfilesize=${idx.size()}\n" +
+            "bookname=$STARDICT_TITLE\nsametypesequence=m\n"
+        val file = File(dir, "es-en.tar.gz")
+        TarArchiveOutputStream(GZIPOutputStream(file.outputStream())).use { tar ->
+            listOf("es-en/es-en.ifo" to ifo.toByteArray(), "es-en/es-en.idx" to idx.toByteArray(),
+                "es-en/es-en.dict.dz" to dictDz.toByteArray(), "es-en/es-en.syn" to syn.toByteArray()).forEach { (name, bytes) ->
+                tar.putArchiveEntry(TarArchiveEntry(name).apply { size = bytes.size.toLong() })
+                tar.write(bytes)
+                tar.closeArchiveEntry()
+            }
+        }
+        return file
+    }
 
     /** A zip that isn't a dictionary at all. */
     fun notADictionary(): File = zip("not-a-dictionary.zip", "readme.txt" to "hello")

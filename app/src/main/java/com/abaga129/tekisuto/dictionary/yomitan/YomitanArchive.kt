@@ -1,17 +1,14 @@
 package com.abaga129.tekisuto.dictionary.yomitan
 
-import android.content.Context
-import android.net.Uri
 import com.squareup.moshi.JsonReader
 import com.squareup.moshi.Moshi
 import okio.buffer
 import okio.source
 import java.io.File
 import java.io.IOException
-import java.util.zip.ZipInputStream
 
-/** An unzipped Yomitan dictionary. Call [close] to delete the extracted files. */
-class YomitanArchive private constructor(private val dir: File) : AutoCloseable {
+/** An unpacked Yomitan dictionary in [dir]. The caller owns (and deletes) the directory. */
+class YomitanArchive(private val dir: File) {
 
     val index: YomitanIndexInfo by lazy {
         val file = File(dir, "index.json")
@@ -32,34 +29,8 @@ class YomitanArchive private constructor(private val dir: File) : AutoCloseable 
             .sortedBy { it.name.removePrefix(prefix).removeSuffix(".json").toIntOrNull() ?: Int.MAX_VALUE }
             .toList()
 
-    override fun close() {
-        dir.deleteRecursively()
-    }
-
     companion object {
         private val moshi = Moshi.Builder().build()
-
-        /** Unzips [uri] into the cache directory. Entries that would escape it are rejected. */
-        fun extract(context: Context, uri: Uri): YomitanArchive {
-            val dir = File(context.cacheDir, "yomitan_${System.currentTimeMillis()}").apply { mkdirs() }
-            val root = dir.canonicalPath + File.separator
-            try {
-                val input = context.contentResolver.openInputStream(uri)
-                    ?: throw IOException("Couldn't open the dictionary file")
-                ZipInputStream(input.buffered()).use { zip ->
-                    generateSequence { zip.nextEntry }.filterNot { it.isDirectory }.forEach { entry ->
-                        val target = File(dir, entry.name)
-                        if (!target.canonicalPath.startsWith(root)) throw IOException("Bad zip entry: ${entry.name}")
-                        target.parentFile?.mkdirs()
-                        target.outputStream().use { zip.copyTo(it) }
-                    }
-                }
-            } catch (e: Exception) {
-                dir.deleteRecursively()
-                throw e
-            }
-            return YomitanArchive(dir)
-        }
 
         /**
          * Streams the rows of a bank file (a top-level JSON array of arrays) in chunks, so

@@ -9,7 +9,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.Date
 
-/** An imported dictionary (one Yomitan archive). */
+/** An imported dictionary (one Yomitan archive, or one MDict, StarDict or Kobo dictionary). */
 @Entity(tableName = "dictionary_metadata")
 data class DictionaryMetadataEntity(
     @PrimaryKey(autoGenerate = true)
@@ -50,8 +50,34 @@ data class DictionaryEntryEntity(
     val definition: String,
     val partOfSpeech: String,
     val tags: List<String> = emptyList(),
-    /** True when [definition] is HTML converted from Yomitan structured content. */
+    /** True when [definition] is HTML (from the dictionary, or converted from Yomitan structured content). */
     val isHtmlContent: Boolean = false,
+)
+
+/**
+ * Another form of a headword (an inflection, variant spelling or redirect) from MDict, StarDict
+ * or Kobo dictionaries: looking up [form] finds the entries whose term is [term].
+ */
+@Entity(
+    tableName = "dictionary_forms",
+    foreignKeys = [
+        ForeignKey(
+            entity = DictionaryMetadataEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["dictionaryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("dictionaryId"), Index("form")],
+)
+data class DictionaryFormEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val dictionaryId: Long,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
+    val form: String,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
+    val term: String,
 )
 
 /** Frequency rank of a word, imported from a Yomitan frequency dictionary. */

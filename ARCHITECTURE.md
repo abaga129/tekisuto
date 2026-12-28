@@ -14,8 +14,9 @@ com.abaga129.tekisuto
 │   └── repository/          the only classes screens and services use to read or write data
 ├── ocr/                     OcrService → OcrEngine (ML Kit, Tesseract) → OcrResult with boxes
 ├── translation/             TextTranslator (ML Kit on-device), ScreenReader (OCR + words), ScreenTranslator
-├── dictionary/              DictionaryLookup (search + frequency/pitch/Anki status),
-│   └── yomitan/             DictionaryImporter, Yomitan archive reader and row parsers
+├── dictionary/              DictionaryImporter, DictionaryLookup (search + frequency/pitch/Anki status)
+│   ├── formats/             unpacking, format detection, MDict/StarDict/Kobo readers
+│   └── yomitan/             Yomitan archive reader and row parsers
 ├── text/                    language model, word segmentation, pitch accent, normalization
 ├── anki/                    AnkiRepository (AnkiDroid API), ExportToAnki, .apkg importer
 ├── speech/                  Azure text-to-speech and voice list
@@ -76,8 +77,16 @@ service reacts. `ServiceState.isConnected` tells the main screen whether the ser
 
 ## Dictionaries
 
-`DictionaryImporter` streams Yomitan archives with Moshi's `JsonReader`, so large banks never
-load into memory at once. `YomitanRows` parses rows in the Yomitan format 3 layout.
+`DictionaryImporter` unpacks the picked file (`DictionaryFiles`: zip, tar, gzip, bzip2, xz or a
+bare file), lets `DictionaryFormats` work out what it is, and streams it into the database:
+
+- Yomitan archives are read with Moshi's `JsonReader`, so large banks never load into memory at
+  once. `YomitanRows` parses rows in the Yomitan format 3 layout.
+- MDict (`.mdx`, engine 1.2 and 2.x), StarDict (`.ifo`/`.idx`/`.dict[.dz]`/`.syn`, the format
+  KOReader uses) and Kobo (`dicthtml` zips of gzipped HTML) each have a `DictionaryReader` that
+  sends headwords and definitions to an `EntrySink`, along with alternate forms: MDict
+  `@@@LINK=` redirects, StarDict synonyms and Kobo `<variant>`s. Forms go in `dictionary_forms`,
+  so a lookup of an inflected word (suizas) finds its headword (suizo) right after exact matches.
 `DictionaryLookup` searches the profile's dictionaries and returns `DictionaryMatch` items that
 already include frequency, pitch accent and "already in Anki" status, so adapters never query
 the database.
@@ -86,8 +95,8 @@ the database.
 
 - `./gradlew assembleDebug` builds the app. Gradle 9.9 needs JDK 17 or newer; the JDK bundled
   with Android Studio works.
-- `./gradlew testDebugUnitTest` runs the JVM tests: Yomitan parsing, OCR layout, word
-  segmentation and pitch accent.
+- `./gradlew testDebugUnitTest` runs the JVM tests: Yomitan, MDict, StarDict and Kobo parsing,
+  OCR layout, word segmentation and pitch accent.
 - `scripts/emulator-tests.sh` runs the instrumented tests in `app/src/androidTest` on a
   dedicated headless emulator: it creates the AVD if needed, boots it, builds and installs both
   APKs, runs `connectedDebugAndroidTest`, saves logcat to `app/build/outputs/` and shuts the

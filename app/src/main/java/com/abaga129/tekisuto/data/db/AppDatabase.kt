@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.abaga129.tekisuto.BuildConfig
 import com.abaga129.tekisuto.data.db.dao.DictionaryDao
+import com.abaga129.tekisuto.data.db.dao.DictionaryFormDao
 import com.abaga129.tekisuto.data.db.dao.DictionaryMetadataDao
 import com.abaga129.tekisuto.data.db.dao.ExportedWordDao
 import com.abaga129.tekisuto.data.db.dao.ProfileDao
@@ -15,6 +16,7 @@ import com.abaga129.tekisuto.data.db.dao.WordFrequencyDao
 import com.abaga129.tekisuto.data.db.dao.WordPitchAccentDao
 import com.abaga129.tekisuto.data.db.entity.DictionaryEntryEntity
 import com.abaga129.tekisuto.data.db.entity.DictionaryEntryFts
+import com.abaga129.tekisuto.data.db.entity.DictionaryFormEntity
 import com.abaga129.tekisuto.data.db.entity.DictionaryMetadataEntity
 import com.abaga129.tekisuto.data.db.entity.ExportedWordEntity
 import com.abaga129.tekisuto.data.db.entity.ProfileDictionaryEntity
@@ -26,6 +28,7 @@ import com.abaga129.tekisuto.data.db.entity.WordPitchAccentEntity
     entities = [
         DictionaryEntryEntity::class,
         DictionaryEntryFts::class,
+        DictionaryFormEntity::class,
         DictionaryMetadataEntity::class,
         ExportedWordEntity::class,
         ProfileEntity::class,
@@ -33,11 +36,12 @@ import com.abaga129.tekisuto.data.db.entity.WordPitchAccentEntity
         WordFrequencyEntity::class,
         WordPitchAccentEntity::class,
     ],
-    version = 17,
+    version = 18,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dictionaryDao(): DictionaryDao
+    abstract fun dictionaryFormDao(): DictionaryFormDao
     abstract fun dictionaryMetadataDao(): DictionaryMetadataDao
     abstract fun exportedWordDao(): ExportedWordDao
     abstract fun profileDao(): ProfileDao
@@ -57,6 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_16_17,
+                    MIGRATION_17_18,
                 )
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2)
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)

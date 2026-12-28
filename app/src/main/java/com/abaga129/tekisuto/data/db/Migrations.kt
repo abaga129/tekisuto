@@ -554,3 +554,19 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
         }
     }
 }
+
+/**
+ * 17 → 18: adds dictionary_forms, the inflections and redirects of MDict, StarDict and Kobo
+ * dictionaries, so a lookup of an inflected word finds its headword.
+ */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `dictionary_forms` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`dictionaryId` INTEGER NOT NULL, `form` TEXT NOT NULL COLLATE NOCASE, `term` TEXT NOT NULL COLLATE NOCASE, " +
+                "FOREIGN KEY(`dictionaryId`) REFERENCES `dictionary_metadata`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dictionary_forms_dictionaryId` ON `dictionary_forms` (`dictionaryId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dictionary_forms_form` ON `dictionary_forms` (`form`)")
+    }
+}

@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.abaga129.tekisuto.data.db.AppDatabase
 import com.abaga129.tekisuto.data.db.MIGRATION_16_17
+import com.abaga129.tekisuto.data.db.MIGRATION_17_18
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +67,35 @@ class DatabaseMigrationTest {
                 buildString { while (cursor.moveToNext()) append(cursor.getString(3)) }
             }
             assertEquals("query plan: $plan", true, plan.contains("index_dictionary_entries_term"))
+        }
+    }
+
+    @Test
+    fun migrate17To18AddsFormsTable() {
+        helper.createDatabase(NAME, 17).use { db ->
+            db.execSQL(
+                "INSERT INTO dictionary_metadata (id, title, author, description, sourceLanguage, targetLanguage, " +
+                    "entryCount, priority, importDate) VALUES (1, 'Dict', '', '', 'es', 'es', 1, 0, 0)",
+            )
+            db.execSQL(
+                "INSERT INTO dictionary_entries (id, dictionaryId, term, reading, definition, partOfSpeech, tags, isHtmlContent) " +
+                    "VALUES (10, 1, 'suizo', '', 'de Suiza', '', '[]', 0)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 18, true, MIGRATION_17_18).use { db ->
+            assertEquals(1, db.count("SELECT COUNT(*) FROM dictionary_entries WHERE term = 'suizo'"))
+            db.execSQL("INSERT INTO dictionary_forms (dictionaryId, form, term) VALUES (1, 'suizas', 'suizo')")
+            assertEquals("forms match case-insensitively", 1, db.count("SELECT COUNT(*) FROM dictionary_forms WHERE form = 'SUIZAS'"))
+            val plan = db.query("EXPLAIN QUERY PLAN SELECT * FROM dictionary_forms WHERE form = 'SUIZAS'").use { cursor ->
+                buildString { while (cursor.moveToNext()) append(cursor.getString(3)) }
+            }
+            assertEquals("query plan: $plan", true, plan.contains("index_dictionary_forms_form"))
+
+            // Deleting the dictionary takes its forms with it.
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("DELETE FROM dictionary_metadata WHERE id = 1")
+            assertEquals(0, db.count("SELECT COUNT(*) FROM dictionary_forms"))
         }
     }
 

@@ -40,6 +40,18 @@ interface DictionaryDao {
     )
     suspend fun findExact(query: String, profileId: Long?, limit: Int): List<DictionaryEntryEntity>
 
+    /**
+     * Entries that [query] is another form of (an inflection or redirect from an MDict, StarDict
+     * or Kobo dictionary), such as "suizas" for "suizo".
+     */
+    @Query(
+        FROM_ENTRIES +
+            "WHERE e.id IN (SELECT e2.id FROM dictionary_forms f JOIN dictionary_entries e2 " +
+            "ON e2.term = f.term AND e2.dictionaryId = f.dictionaryId WHERE f.form = :query) AND " +
+            IN_PROFILE + BY_RELEVANCE + "LIMIT :limit",
+    )
+    suspend fun findByForm(query: String, profileId: Long?, limit: Int): List<DictionaryEntryEntity>
+
     /** Entries whose term or reading starts with [query]; [upper] is [query] plus the highest code point. */
     @Query(
         FROM_ENTRIES +

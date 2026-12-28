@@ -67,6 +67,10 @@ moshi-kotlin = { module = "com.squareup.moshi:moshi-kotlin", version.ref = "mosh
 moshi-kotlin-codegen = { module = "com.squareup.moshi:moshi-kotlin-codegen", version.ref = "moshi" }
 gson = { module = "com.google.code.gson:gson", version = "2.13.2" }
 
+# Archives: tar, bzip2 and xz, for StarDict dictionaries (often .tar.gz / .tar.bz2 / .tar.xz)
+commons-compress = { module = "org.apache.commons:commons-compress", version = "1.28.0" }
+xz = { module = "org.tukaani:xz", version = "1.10" }
+
 # Pinned so the app and Room's migration tests share one version (room-testing needs 1.8.1+)
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version = "1.8.1" }
 

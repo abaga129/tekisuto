@@ -23,7 +23,7 @@ For details on the Tesseract backend, see [Tesseract OCR Backend](TESSERACT_OCR_
 
 - **Read Screen**: Double-tap the floating button (or pick *Read Screen* from its menu) to freeze the screen with every word outlined in place. Tap a word for its dictionary card (reading, definitions, pitch accent, frequency) with Anki export, audio and a sentence translation. Inflected words are looked up by their dictionary form (食べた → 食べる). *Translate all* switches to a Google Lens-style view with every paragraph translated in place. Translation runs on-device with ML Kit.
 - **OCR Text Extraction**: Capture text from any app that doesn't block screenshots
-- **Dictionary Lookup**: Support for Yomitan/Yomichan format dictionaries
+- **Dictionary Lookup**: Imports Yomitan/Yomichan, MDict (.mdx), StarDict (the format KOReader uses: .ifo/.idx/.dict(.dz), zipped or in a .tar.gz/.tar.bz2/.tar.xz) and Kobo (dicthtml .zip) dictionaries. Inflected forms listed by MDict, StarDict and Kobo dictionaries lead to their headword (suizas → suizo).
 - **Multiple Profiles**: Configure different settings for various languages or learning setups
 - **App Whitelist**: Automatically activate Tekisuto when opening specific apps
 - **AnkiDroid Integration**: Export dictionary matches directly to AnkiDroid as flashcards
